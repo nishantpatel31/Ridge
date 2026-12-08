@@ -156,6 +156,28 @@ button.rowbtn:first-child { border-top: 0; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .5; }
 .dots i.on { background: var(--accent); border-color: var(--accent); opacity: 1; }
 .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.wday { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wbar { width: 100%; height: 72px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
+.wbar i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: transparent; }
+.wbar i.on { background: var(--accent); }
+.wd { font-size: 12px; color: var(--muted); font-weight: 600; }
+.wday.today .wd { color: var(--accent); }
+.wday.today .wbar { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wdot { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; }
+.wdot.on { background: var(--accent); border-color: var(--accent); }
+.wgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wtile { background: var(--bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wtile b { font-size: 22px; line-height: 1.15; }
+.wl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ws { font-size: 12px; color: var(--muted); }
+.wtile .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 2px 0; }
+.wtile .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.qbar { display: flex; gap: 3px; height: 10px; }
+.qbar i { border-radius: 99px; }
+.qbar .good { background: var(--good); } .qbar .ok { background: var(--ok); } .qbar .junk { background: var(--junk); }
+.qleg { display: flex; gap: 14px; font-weight: 600; }
+.qleg .good { color: var(--good); } .qleg .ok { color: var(--ok); } .qleg .junk { color: var(--junk); }
 .stat { background: var(--bg); border-radius: 12px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .stat b { font-size: 20px; }
 .stat span { font-size: 12px; color: var(--muted); }
@@ -905,16 +927,29 @@ function renderReview() {
   const stepHit = days.filter((d) => (dayRec(d)?.data.steps || 0) >= c.steps).length;
   const physioN = days.filter((d) => dayRec(d)?.data.physio).length;
   const protHit = days.filter((d) => mealsOn(d).length && sumMeals(mealsOn(d)).p >= c.protein).length;
-  const row = (l, v, sub) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, l), sub && h('div', { class: 'sub' }, sub)), h('div', { class: 'num', style: 'font-weight:700' }, v));
+  const pct = (v, t) => Math.max(0, Math.min(100, t ? (v / t) * 100 : 0));
+  const tile = (l, v, sub, p) => h('div', { class: 'wtile' }, h('span', { class: 'wl' }, l), h('b', { class: 'num' }, v),
+    p != null ? h('div', { class: 'bar' }, h('i', { style: `width:${p}%` })) : null, h('span', { class: 'ws' }, sub));
+  const strip = h('div', { class: 'wstrip', role: 'img', 'aria-label': 'Calories logged each of the last 7 days' }, days.map((d) => {
+    const ms = mealsOn(d); const k = ms.length ? sumMeals(ms).kcal : 0; const g = gymDone(workoutOn(d)); const isT = d === t0;
+    return h('div', { class: 'wday' + (isT ? ' today' : '') },
+      h('div', { class: 'wbar' }, h('i', { class: ms.length ? 'on' : '', style: `height:${ms.length ? Math.max(8, pct(k, c.kcal * 1.2)) : 0}%` })),
+      h('span', { class: 'wd' }, new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'narrow' })),
+      h('span', { class: 'wdot' + (g ? ' on' : ''), 'aria-hidden': 'true' }));
+  }));
+  const qn = allMeals.length;
+  const qbar = qn ? h('div', { class: 'qbar' }, ['good', 'ok', 'junk'].map((q) => cnt[q] ? h('i', { class: q, style: `flex:${cnt[q]}` }) : null)) : null;
   root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Last 7 days'), h('span', { class: 'muted small' }, `${dayLabel(days[0])} to today`)),
-    h('div', { class: 'list' },
-      row('Days with meals logged', `${logged.length} of 7`, logged.length < 7 ? `${7 - logged.length} day(s) with nothing logged` : 'Every day logged'),
-      row('Average calories', logged.length ? kc(tot.kcal / logged.length) : '–', `target ${kc(c.kcal)}, on days you logged`),
-      row('Average protein', logged.length ? `${fmt(tot.p / logged.length)} g` : '–', `target ${c.protein} g · hit on ${protHit} day(s)`),
-      row('Meal quality', allMeals.length ? `${cnt.good} good · ${cnt.ok} okay · ${cnt.junk} junk` : '–', allMeals.length ? `${Math.round((cnt.junk / allMeals.length) * 100)}% of meals were junk` : null),
-      row('Gym sessions', `${gymN} of ${c.gymPerWeek}`, gymN >= c.gymPerWeek ? 'Weekly goal met' : `${c.gymPerWeek - gymN} to go for the weekly goal`),
-      row('Steps', stepDays.length ? kc(stepAvg) + ' avg' : '–', `goal ${kc(c.steps)} · hit on ${stepHit} day(s)`),
-      row('Physio', `${physioN} day(s)`))));
+    strip, h('p', { class: 'muted small' }, 'Bars show calories against your target. The dot under a day means you trained.'),
+    h('div', { class: 'wgrid' },
+      tile('Meals logged', `${logged.length}/7`, logged.length < 7 ? `${7 - logged.length} day(s) empty` : 'Every day', pct(logged.length, 7)),
+      tile('Avg calories', logged.length ? kc(tot.kcal / logged.length) : '–', `target ${kc(c.kcal)}`, logged.length ? pct(tot.kcal / logged.length, c.kcal) : 0),
+      tile('Avg protein', logged.length ? `${fmt(tot.p / logged.length)} g` : '–', `goal ${c.protein} g · ${protHit} hit`, logged.length ? pct(tot.p / logged.length, c.protein) : 0),
+      tile('Gym', `${gymN}/${c.gymPerWeek}`, gymN >= c.gymPerWeek ? 'Weekly goal met' : `${c.gymPerWeek - gymN} to go`, pct(gymN, c.gymPerWeek)),
+      tile('Steps', stepDays.length ? kc(stepAvg) : '–', `avg · ${stepHit} day(s) hit`, stepDays.length ? pct(stepAvg, c.steps) : 0),
+      tile('Physio', `${physioN}`, 'day(s) this week', pct(physioN, 7))),
+    qn ? h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Meal quality'), h('span', { class: 'muted small num' }, `${Math.round((cnt.junk / qn) * 100)}% junk`)), qbar,
+      h('div', { class: 'qleg small' }, h('span', { class: 'good' }, `${cnt.good} good`), h('span', { class: 'ok' }, `${cnt.ok} okay`), h('span', { class: 'junk' }, `${cnt.junk} junk`))) : null));
 
   // exercise progress
   const names = [...new Set(list('workout').flatMap((w) => w.data.exercises.map((e) => e.name)))];
@@ -1010,7 +1045,7 @@ function renderReview() {
       done.length ? h('div', { class: 'list' }, done.map((e) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, e.n), h('div', { class: 'sub num' }, e.s.map((x) => `${x.reps}${x.kg ? '×' + x.kg + ' kg' : ''}`).join(', ')))))) : null,
       h('button', { class: 'btn', onclick: () => { state.date = ds; state.tab = 'today'; render(); window.scrollTo(0, 0); } }, 'Open this day')));
   }
-  root.insertBefore(calCard, root.children[1]);
+  root.insertBefore(calCard, root.children[2]);
 
 
   // targets
