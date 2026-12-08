@@ -160,6 +160,20 @@ button.rowbtn:first-child { border-top: 0; }
 .stat b { font-size: 20px; }
 .stat span { font-size: 12px; color: var(--muted); }
 .checks { display: flex; flex-direction: column; gap: 6px; }
+.cal .cell { position: relative; background: transparent; border-color: transparent; min-height: 52px; }
+.cal .cell.today { border-color: var(--accent); }
+.cal .cell.full { background: var(--accent-soft); }
+.cal .cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ring { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; transform: translate(-50%, -50%); fill: none; pointer-events: none; }
+.ring .seg { stroke: var(--muted); opacity: .3; stroke-width: 4.5; stroke-linecap: round; fill: none; }
+.ring .seg.on { stroke: var(--accent); opacity: 1; }
+.cell .d { position: relative; font-size: 15px; }
+.cell.full .d { font-weight: 700; }
+.disc { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); font-size: 15px; }
+.cell[disabled] .disc { border-color: transparent; }
+.cell.hit .disc { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-contrast); font-weight: 700; }
+.chip.sm { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.chip[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-contrast); border-color: transparent; }
 .check { display: flex; align-items: center; gap: 8px; }
 .tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: inline-grid; place-items: center; flex: none; font-size: 13px; font-weight: 800; }
 .tick.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-contrast); }
@@ -893,11 +907,26 @@ function renderReview() {
 
   // calendar
   const KEYS = ['meals', 'protein', 'gym', 'physio', 'steps'];
+  const VIEWS = [['all', 'All'], ['meals', 'Meals'], ['protein', 'Protein'], ['gym', 'Gym'], ['physio', 'Physio'], ['steps', 'Steps']];
+  const view = state.calView || 'all';
+  const NS = 'http://www.w3.org/2000/svg';
+  const ring = (ck) => {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('class', 'ring'); svg.setAttribute('aria-hidden', 'true');
+    KEYS.forEach((k, i) => {
+      const a0 = (-90 + i * 72 + 6) * Math.PI / 180, a1 = (-90 + (i + 1) * 72 - 6) * Math.PI / 180, r = 16;
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', `M ${20 + r * Math.cos(a0)} ${20 + r * Math.sin(a0)} A ${r} ${r} 0 0 1 ${20 + r * Math.cos(a1)} ${20 + r * Math.sin(a1)}`);
+      p.setAttribute('class', 'seg' + (ck[k] ? ' on' : ''));
+      svg.append(p);
+    });
+    return svg;
+  };
   const [cy, cm] = state.calMonth.split('-').map(Number);
   const first = new Date(cy, cm - 1, 1); const lead = (first.getDay() + 6) % 7; const dim = new Date(cy, cm, 0).getDate();
   const curMonth = t0.slice(0, 7);
   if (!state.calSel || state.calSel.slice(0, 7) !== state.calMonth) state.calSel = state.calMonth === curMonth ? t0 : null;
-  const info = {}; let elapsed = 0, mealDays = 0, gymDays = 0, fullDays = 0;
+  const info = {}; let elapsed = 0, mealDays = 0, gymDays = 0, fullDays = 0, metDays = 0, best = 0, run = 0;
   for (let d = 1; d <= dim; d++) {
     const ds = `${cy}-${pad(cm)}-${pad(d)}`;
     if (ds > t0) break;
@@ -906,13 +935,16 @@ function renderReview() {
     if (ck.meals) mealDays++;
     if (ck.gym) gymDays++;
     if (n === 5) fullDays++;
+    if (view !== 'all') { if (ck[view]) { metDays++; run++; best = Math.max(best, run); } else run = 0; }
   }
   const cal = h('div', { class: 'cal' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => h('div', { class: 'dow' }, x)));
   for (let i = 0; i < lead; i++) cal.append(h('div', { class: 'cell blank' }));
   for (let d = 1; d <= dim; d++) {
     const ds = `${cy}-${pad(cm)}-${pad(d)}`; const inf = info[ds];
-    cal.append(h('button', { class: 'cell num' + (ds === t0 ? ' today' : '') + (inf?.n === 5 ? ' full' : ''), disabled: !inf, 'aria-pressed': String(state.calSel === ds), 'aria-label': `${dayLabel(ds)}${inf ? `, ${inf.n} of 5 checks` : ''}`, onclick: () => { state.calSel = ds; render(); } },
-      h('span', {}, d), inf && h('span', { class: 'dots', 'aria-hidden': 'true' }, KEYS.map((k) => h('i', { class: inf.ck[k] ? 'on' : '' })))));
+    const hit = !!inf && (view === 'all' ? inf.n === 5 : inf.ck[view]);
+    const label = `${dayLabel(ds)}${inf ? (view === 'all' ? `, ${inf.n} of 5 checks` : inf.ck[view] ? ', met' : ', not met') : ''}`;
+    cal.append(h('button', { class: 'cell num' + (ds === t0 ? ' today' : '') + (view === 'all' && hit ? ' full' : '') + (view !== 'all' && hit ? ' hit' : ''), disabled: !inf, 'aria-pressed': String(state.calSel === ds), 'aria-label': label, onclick: () => { state.calSel = ds; render(); } },
+      view === 'all' ? [inf && ring(inf.ck), h('span', { class: 'd' }, d)] : h('span', { class: 'disc' }, d)));
   }
   const shift = (n) => { const d = new Date(cy, cm - 1 + n, 1); state.calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; state.calSel = null; render(); };
   let sx = 0, sy = 0;
@@ -922,15 +954,27 @@ function renderReview() {
     if (Math.abs(dx) > 60 && Math.abs(dy) < 40) { if (dx < 0 && state.calMonth < curMonth) shift(1); else if (dx > 0) shift(-1); }
   }, { passive: true });
   const stat = (v, l) => h('div', { class: 'stat' }, h('b', { class: 'num' }, v), h('span', {}, l));
+  let tiles;
+  if (view === 'all') tiles = [stat(gymDays, 'gym days'), stat(`${mealDays}/${elapsed}`, 'days with meals'), stat(fullDays, 'days with all 5')];
+  else {
+    let cur = 0, dd = t0;
+    if (!checks(dd)[view]) dd = addDays(dd, -1);
+    for (let i = 0; i < 400 && checks(dd)[view]; i++) { cur++; dd = addDays(dd, -1); }
+    tiles = [stat(`${metDays}/${elapsed}`, 'days met'), stat(cur, 'day streak'), stat(best, 'best this month')];
+  }
+  const viewLabel = (VIEWS.find((v) => v[0] === view) || VIEWS[0])[1].toLowerCase();
   const calCard = h('div', { class: 'card' },
     h('div', { class: 'row between' },
       h('button', { class: 'btn icon', 'aria-label': 'Previous month', onclick: () => shift(-1) }, '‹'),
       h('h2', {}, first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })),
       h('button', { class: 'btn icon', 'aria-label': 'Next month', disabled: state.calMonth >= curMonth, onclick: () => shift(1) }, '›')),
-    state.calMonth !== curMonth ? h('button', { class: 'btn small', onclick: () => { state.calMonth = curMonth; state.calSel = null; render(); } }, 'Back to this month') : null,
-    h('div', { class: 'stats3' }, stat(gymDays, 'gym days'), stat(`${mealDays}/${elapsed}`, 'days with meals'), stat(fullDays, 'days with all 5')),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Calendar view' }, VIEWS.map(([k, l]) => h('button', { class: 'chip sm', 'aria-pressed': String(view === k), onclick: () => { state.calView = k; render(); } }, l))),
+    h('div', { class: 'stats3' }, tiles),
     cal,
-    h('p', { class: 'muted small' }, 'Dots, left to right: meals logged (2 or more), protein at target, gym, physio, steps at goal. Filled means met. Swipe to change month.'));
+    state.calMonth !== curMonth ? h('button', { class: 'btn small', onclick: () => { state.calMonth = curMonth; state.calSel = null; render(); } }, 'Back to this month') : null,
+    h('p', { class: 'muted small' }, view === 'all'
+      ? 'Each ring has five segments, clockwise from the top: meals, protein, gym, physio, steps. A green segment means met. Pick one habit above to see only that. Swipe to change month.'
+      : `Green circle: ${viewLabel} met that day. Hollow: not met. Swipe to change month.`));
   if (state.calSel && info[state.calSel]) {
     const ds = state.calSel; const { ck } = info[ds]; const ms = mealsOn(ds); const mt = sumMeals(ms); const dr = dayRec(ds)?.data || {}; const w = workoutOn(ds);
     const done = w ? w.data.exercises.map((e) => ({ n: e.name, s: e.sets.filter((x) => x.reps > 0) })).filter((e) => e.s.length) : [];
