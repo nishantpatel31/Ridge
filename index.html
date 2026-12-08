@@ -523,6 +523,97 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183 };
+/* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
+const CATALOG = {
+  'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
+Milk (toned), 58, 3.1, 4.7, 3, ml, d1.03
+Milk (full cream), 97, 3.7, 5, 6.9, ml, d1.03
+Milk (skimmed), 35, 3.4, 5, 0.1, ml, d1.03
+Curd (dahi), 60, 3.5, 4.7, 3.3
+Greek yogurt, 59, 10, 3.6, 0.4
+Buttermilk (chaas), 35, 2, 4, 1, ml
+Paneer, 265, 18, 1.2, 21
+Cheese slice, 300, 18, 4, 24, 20
+Butter, 717, 0.9, 0.1, 81
+Ghee, 900, 0, 0, 100`,
+  'Nuts and dry fruits': `Almonds, 580, 21, 21, 50, 1.2
+Walnuts, 654, 15, 14, 65, 5
+Cashews, 553, 18, 30, 44, 1.5
+Pistachios, 560, 20, 28, 45, 0.8
+Peanuts, 567, 26, 16, 49
+Peanut butter, 588, 25, 20, 50
+Dates (khajoor), 282, 2.5, 75, 0.4, 8
+Raisins, 299, 3, 79, 0.5
+Dried figs (anjeer), 249, 3.3, 64, 0.9, 20
+Flax seeds, 534, 18, 29, 42
+Chia seeds, 486, 17, 42, 31`,
+  'Grains and breads': `Oats (dry), 380, 13, 66, 7
+Rice (cooked), 130, 2.7, 28, 0.3
+Rice (raw), 350, 7, 78, 0.5
+Roti (plain), 270, 9, 50, 3, 40
+Paratha (plain), 320, 7, 45, 12, 60
+Bread (white), 265, 9, 49, 3.2, 28
+Bread (brown), 250, 10, 43, 3.5, 28
+Poha (cooked), 130, 2.5, 25, 2.5
+Upma, 140, 3, 22, 4.5
+Idli, 148, 4, 30, 0.4, 40
+Dosa (plain), 168, 4, 29, 3.7, 80
+Cornflakes, 357, 7, 84, 0.4
+Muesli, 360, 10, 66, 6
+Pasta (cooked), 158, 5.8, 31, 0.9
+Quinoa (cooked), 120, 4.4, 21, 1.9`,
+  'Pulses and protein': `Dal (cooked), 100, 6, 15, 2
+Moong dal (cooked), 105, 7, 19, 0.4
+Rajma (cooked), 127, 8.7, 22.8, 0.5
+Chole (cooked), 164, 8.9, 27, 2.6
+Moong sprouts, 30, 3, 6, 0.2
+Soya chunks (dry), 345, 52, 33, 0.5
+Tofu, 76, 8, 1.9, 4.8
+Besan, 387, 22, 58, 6.7
+Sattu, 413, 22, 66, 7
+Egg (whole), 143, 12.6, 0.7, 9.5, 50
+Egg white, 52, 11, 0.7, 0.2, 33
+Chicken breast (cooked), 165, 31, 0, 3.6
+Chicken (raw), 120, 22, 0, 2.6
+Fish, rohu (raw), 97, 17, 0, 2.9`,
+  'Fruits': `Banana, 89, 1.1, 23, 0.3, 120
+Apple, 52, 0.3, 14, 0.2, 180
+Orange, 47, 0.9, 12, 0.1, 130
+Mango, 60, 0.8, 15, 0.4
+Papaya, 43, 0.5, 11, 0.3
+Watermelon, 30, 0.6, 7.6, 0.2
+Grapes, 69, 0.7, 18, 0.2
+Pomegranate, 83, 1.7, 19, 1.2
+Guava, 68, 2.6, 14, 1
+Coconut water, 19, 0.7, 3.7, 0.2, ml`,
+  'Vegetables': `Potato (boiled), 87, 1.9, 20, 0.1, 150
+Sweet potato (boiled), 90, 2, 21, 0.1
+Onion, 40, 1.1, 9, 0.1
+Tomato, 18, 0.9, 3.9, 0.2
+Cucumber, 15, 0.7, 3.6, 0.1
+Carrot, 41, 0.9, 10, 0.2
+Spinach, 23, 2.9, 3.6, 0.4
+Cauliflower, 25, 1.9, 5, 0.3
+Broccoli, 34, 2.8, 7, 0.4
+Green peas, 81, 5.4, 14, 0.4
+Cabbage, 25, 1.3, 5.8, 0.1
+Capsicum, 20, 0.9, 4.6, 0.2
+Mixed veg sabzi (cooked), 90, 2, 9, 5`,
+  'Oils and sweeteners': `Cooking oil, 884, 0, 0, 100, ml, d0.92
+Sugar, 387, 0, 100, 0
+Jaggery, 383, 0.4, 98, 0.1
+Honey, 304, 0.3, 82, 0
+Dark chocolate, 546, 5, 60, 31`,
+  'Snacks and junk': `Samosa, 262, 4, 24, 17, 60
+Pakora (fried), 280, 6, 25, 18
+French fries, 312, 3.4, 41, 15
+Potato chips, 536, 7, 53, 34
+Pizza slice, 266, 11, 33, 10, 110
+Marie biscuit, 430, 7, 75, 11, 7
+Ice cream, 207, 3.5, 24, 11
+Cola, 42, 0, 10.6, 0, ml, d1.04`,
+};
+
 const STARTER_FOODS = [
   { name: 'Oats (dry)', unit: 'g', kcal: 380, p: 13, c: 66, f: 7 },
   { name: 'Milk, toned', unit: 'ml', kcal: 58, p: 3.1, c: 4.7, f: 3, density: 1.03 },
@@ -787,12 +878,36 @@ function parseFoods(text) {
     const line = raw.trim(); if (!line) continue;
     const parts = line.split(/\s*[|\t,;]\s*/).filter((x) => x !== '');
     const name = parts[0]; const nums = []; let ml = false; let pieceG;
-    for (const x of parts.slice(1)) { if (/^ml$/i.test(x)) ml = true; else { const v = Number(x.replace(/[^0-9.]/g, '')); if (x.replace(/[^0-9.]/g, '') !== '' && !Number.isNaN(v)) nums.push(v); } }
+    let dens; for (const x of parts.slice(1)) { if (/^ml$/i.test(x)) ml = true; else if (/^d\d(\.\d+)?$/i.test(x)) dens = Number(x.slice(1)); else { const v = Number(x.replace(/[^0-9.]/g, '')); if (x.replace(/[^0-9.]/g, '') !== '' && !Number.isNaN(v)) nums.push(v); } }
     if (!name || /^\d/.test(name) || nums.length < 4) { bad.push(line); continue; }
     const [kcal, p, c, f, piece] = nums; if (piece) pieceG = piece;
-    out.push({ name, unit: ml ? 'ml' : 'g', kcal, p, c, f, pieceG, density: ml ? 1 : undefined });
+    out.push({ name, unit: ml ? 'ml' : 'g', kcal, p, c, f, pieceG, density: ml ? (dens || 1) : undefined });
   }
   return { out, bad };
+}
+
+function catalogSheet() {
+  const q = h('input', { type: 'search', placeholder: 'Search, e.g. almond, milk, dal', 'aria-label': 'Search common foods' });
+  const res = h('div', { class: 'stack', style: 'gap:4px' });
+  const have = () => new Set(list('food').map((f) => f.data.name.toLowerCase()));
+  function draw() {
+    res.replaceChildren(); const t = q.value.trim().toLowerCase(); const hv = have(); let n = 0;
+    for (const [cat, lines] of Object.entries(CATALOG)) {
+      const items = parseFoods(lines).out.filter((f) => !t || f.name.toLowerCase().includes(t));
+      if (!items.length) continue;
+      res.append(h('span', { class: 'lbl' }, cat));
+      for (const f of items) {
+        n++; const done = hv.has(f.name.toLowerCase());
+        res.append(h('div', { class: 'item' },
+          h('div', { class: 'grow' }, h('div', { class: 'name' }, f.name), h('div', { class: 'sub num' }, `${kc(f.kcal)} kcal · P ${fmt(f.p)} · C ${fmt(f.c)} · F ${fmt(f.f)} per 100 ${f.unit}${f.pieceG ? ' · ' + f.pieceG + ' g each' : ''}`)),
+          done ? h('span', { class: 'pill good' }, 'In library')
+            : h('button', { class: 'btn small', 'aria-label': 'Add ' + f.name, onclick: () => { const d = { ...f }; Object.keys(d).forEach((k) => d[k] === undefined && delete d[k]); create('food', todayS(), d); toast('Added ' + f.name); draw(); render(); } }, '+ Add')));
+      }
+    }
+    if (!n) res.append(h('p', { class: 'empty' }, 'Nothing matches. Add it yourself with + New or Paste list.'));
+  }
+  q.addEventListener('input', draw); draw();
+  openSheet('Common foods', h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Approximate values per 100 g or 100 ml. Brands change recipes, so edit an item if your pack says otherwise.'), q, res));
 }
 
 function importSheet() {
@@ -957,10 +1072,10 @@ function renderGym() {
 function renderFood() {
   const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Food library')));
   const foods = list('food').slice().sort((a, b) => a.data.name.localeCompare(b.data.name));
-  const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients'), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => importSheet() }, 'Paste list'), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New'))));
+  const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients'), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => catalogSheet() }, 'Search'), h('button', { class: 'btn small', onclick: () => importSheet() }, 'Paste'), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New'))));
   if (!foods.length) {
     fc.append(h('p', { class: 'empty' }, 'Weigh your regular items once, then reuse them. Start with common foods and edit the values to match your packs.'),
-      h('button', { class: 'btn', onclick: () => { STARTER_FOODS.forEach((f) => create('food', todayS(), { ...f })); render(); toast('Added 10 common foods. Values are approximate.'); } }, 'Add common foods'));
+      h('button', { class: 'btn primary', onclick: () => catalogSheet() }, 'Search common foods'), h('button', { class: 'btn', onclick: () => { STARTER_FOODS.forEach((f) => create('food', todayS(), { ...f })); render(); toast('Added 10 common foods. Values are approximate.'); } }, 'Add 10 basics'));
   } else fc.append(h('div', { class: 'list' }, foods.map((f) => h('button', { class: 'item rowbtn', onclick: () => foodSheet(f) },
     h('div', { class: 'grow' }, h('div', { class: 'name' }, f.data.name), h('div', { class: 'sub num' }, `${kc(f.data.kcal)} kcal · ${fmt(f.data.p)} g protein per 100 ${f.data.unit || 'g'}${f.data.pieceG ? ' · ' + f.data.pieceG + ' g each' : ''}`)),
     h('span', { class: 'muted' }, '›')))));
