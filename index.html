@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#2f7a4b">
+<meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <title>Ridge</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -18,7 +19,7 @@ img { max-width: 100%; }
 /* Layout: one narrow column, four tabs at the bottom (Today, Gym, Food, Review).
    Look: universe kit tokens, Earth accent (forest green), symbol only, no app name on screen. */
 :root {
-  --bg: #fafaf8; --surface: #ffffff; --text: #1c1c1a; --muted: #6b6b66; --line: #e4e4de;
+  --bg: #fafaf8; --surface: #ffffff; --text: #1c1c1a; --muted: #5c5c57; --line: #dedfd8;
   --accent: #3f8f5b; --accent-fill: #2f7a4b; --accent-contrast: #ffffff; --accent-soft: #e6f1ea;
   --good: #2f7a4b; --good-soft: #e3f0e7;
   --ok: #8f6310; --ok-soft: #f6ebd3;
@@ -50,9 +51,13 @@ img { max-width: 100%; }
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: contain; }
+button, select, input, label, .chip, .tab, .cell { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:active:not([disabled]) { transform: scale(.97); }
 body {
-  background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.45;
-  padding-block: 12px 104px;
+  background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.45;
+  padding-block: 12px 150px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
@@ -66,13 +71,13 @@ h3 { font-size: 15px; }
 .row.wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
 .muted { color: var(--muted); }
-.small { font-size: 13px; }
+.small { font-size: 14px; }
 .num { font-variant-numeric: tabular-nums; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 
 /* header and date */
-.top { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.top { display: flex; align-items: center; gap: 12px; padding: 6px 0 8px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; background: var(--bg); }
 .mark { width: 34px; height: 34px; color: var(--accent); flex: none; }
 .mark svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: var(--stroke); stroke-linecap: round; stroke-linejoin: round; }
 .datenav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -110,6 +115,9 @@ input[type="file"] { padding: 9px 12px; }
 /* progress */
 .meter .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .meter .big { font-size: 22px; font-weight: 700; }
+.meter .big .small { font-weight: 500; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.quick { display: flex; flex-direction: column; gap: 8px; }
 .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
 .bar > i { display: block; height: 100%; width: var(--w, 0%); background: var(--accent); border-radius: 99px; transition: width var(--motion); }
 .bar.over > i { background: var(--ok); }
@@ -130,6 +138,8 @@ button.rowbtn:first-child { border-top: 0; }
 .sets { display: grid; grid-template-columns: 28px 1fr 1fr 44px; gap: 6px; align-items: center; }
 .sets .hd { font-size: 12px; color: var(--muted); font-weight: 600; }
 .sets .n { color: var(--muted); font-weight: 700; text-align: center; }
+.sets .btn.ghost { color: var(--muted); }
+.fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); min-height: 56px; padding: 0 22px; border-radius: 28px; border: 0; background: var(--accent-fill); color: var(--accent-contrast); font-weight: 700; font-size: 17px; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); z-index: 25; cursor: pointer; }
 
 /* calendar */
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -154,7 +164,7 @@ button.rowbtn:first-child { border-top: 0; }
 /* sheet and toast */
 .sheet-back { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
 .sheet { background: var(--surface); width: 100%; max-width: 560px; max-height: 90%; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); font-weight: 600; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(144px + env(safe-area-inset-bottom, 0px)); background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); font-weight: 600; }
 .toast button { background: transparent; border: 0; color: var(--bg); font-weight: 800; text-decoration: underline; min-height: 32px; cursor: pointer; }
 .unit { color: var(--muted); font-size: 13px; min-width: 22px; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
@@ -535,14 +545,21 @@ function toast(msg, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.remove(), undo ? 6000 : 3000);
 }
-function closeSheet() { layer.querySelectorAll('.sheet-back').forEach((s) => s.remove()); }
+let sheetPushed = false;
+function removeSheet() { layer.querySelectorAll('.sheet-back').forEach((s) => s.remove()); }
+function closeSheet() {
+  removeSheet();
+  if (sheetPushed) { sheetPushed = false; try { history.back(); } catch { /* ignore */ } }
+}
+addEventListener('popstate', () => { if (sheetPushed) { sheetPushed = false; removeSheet(); } });
 function openSheet(title, body) {
-  closeSheet();
+  removeSheet();
   const back = h('div', { class: 'sheet-back', onclick: (e) => { if (e.target === back) closeSheet(); } },
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('div', { class: 'row between' }, h('h2', {}, title), h('button', { class: 'btn small ghost', onclick: closeSheet }, 'Close')),
       body));
   layer.append(back);
+  if (!sheetPushed) { try { history.pushState({ sheet: 1 }, ''); sheetPushed = true; } catch { /* ignore */ } }
   back.querySelector('input, select')?.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
@@ -561,9 +578,8 @@ function meter(label, value, target, unit) {
   const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
   const bar = h('div', { class: 'bar' + (value > target * 1.15 ? ' over' : '') }, h('i', {}));
   bar.firstChild.style.setProperty('--w', pct + '%');
-  return h('div', { class: 'meter' },
-    h('div', { class: 'head' }, h('span', { class: 'eyebrow' }, label), h('span', { class: 'muted small num' }, `target ${kc(target)} ${unit}`)),
-    h('div', { class: 'big num' }, kc(value), ' ', h('span', { class: 'muted small' }, unit)), bar);
+  return h('div', { class: 'meter' }, h('span', { class: 'eyebrow' }, label),
+    h('div', { class: 'big num' }, kc(value), h('span', { class: 'muted small' }, ` / ${kc(target)} ${unit}`)), bar);
 }
 function field(label, input, id) { input.id = id; return h('div', { class: 'field' }, h('label', { for: id }, label), input); }
 let uid = 0; const nid = () => 'f' + (++uid);
@@ -712,12 +728,12 @@ function renderToday() {
   else if (needsBackup) root.append(h('div', { class: 'notice' }, 'No backup saved yet. Make one in Review so a cleared browser cannot take your log.'));
 
   root.append(h('div', { class: 'card' },
-    meter('Calories', t.kcal, c.kcal, 'kcal'), meter('Protein', t.p, c.protein, 'g'),
+    h('div', { class: 'two' }, meter('Calories', t.kcal, c.kcal, 'kcal'), meter('Protein', t.p, c.protein, 'g')),
     h('p', { class: 'muted small num' }, `Carbs ${fmt(t.c)} g · Fat ${fmt(t.f)} g`)));
 
   const recs = list('recipe');
   if (recs.length) {
-    root.append(h('div', { class: 'card' }, h('span', { class: 'eyebrow' }, 'One tap'),
+    root.append(h('div', { class: 'quick' }, h('span', { class: 'eyebrow' }, 'One tap'),
       h('div', { class: 'chips' }, recs.map((r) => h('button', { class: 'chip', onclick: () => {
         const { t: ct, items } = calcRows(r.data.items);
         create('meal', date, { name: r.data.name, slot: defaultSlot(), quality: r.data.quality || 'good', kcal: ct.kcal, p: ct.p, c: ct.c, f: ct.f, items, est: false }, ['food']);
@@ -725,8 +741,8 @@ function renderToday() {
       } }, '+ ' + r.data.name)))));
   }
 
-  const mealsCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Meals'), h('button', { class: 'btn small primary', onclick: () => mealSheet(date) }, '+ Add meal')));
-  if (!ms.length) mealsCard.append(h('p', { class: 'empty' }, 'Nothing logged for this day yet.'));
+  const mealsCard = h('div', { class: 'card' }, h('h2', {}, 'Meals'));
+  if (!ms.length) mealsCard.append(h('p', { class: 'empty' }, 'Nothing logged for this day yet. Tap + Meal to add one.'));
   else {
     const lst = h('div', { class: 'list' });
     for (const slot of SLOTS) {
@@ -752,6 +768,7 @@ function renderToday() {
       h('button', { class: 'btn grow', onclick: () => { state.tab = 'gym'; render(); } }, gymDone(gm) ? `Gym · ${gm.data.exercises.length} exercises` : 'Open gym'))));
   const sc = score(date);
   root.append(h('p', { class: 'muted small num', style: 'text-align:center' }, `${sc} of 5 checks met for this day`));
+  root.append(h('button', { class: 'fab', 'aria-label': 'Add meal', onclick: () => mealSheet(date) }, '+ Meal'));
   return root;
 }
 
@@ -1014,10 +1031,22 @@ const TABS = [
   ['food', 'Food', '<path d="M4 11h16a8 8 0 0 1-16 0zM9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3"/>'],
   ['review', 'Review', '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
 ];
+let wakeLock = null;
+async function wake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* not allowed or not supported */ }
+}
+const wantWake = () => state.tab === 'gym' && !!workoutOn(state.date);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(wantWake()); });
 function render() {
   const app = document.getElementById('app');
   const view = { today: renderToday, gym: renderGym, food: renderFood, review: renderReview }[state.tab]();
   app.replaceChildren(view);
+  wake(wantWake());
   const tabs = document.getElementById('tabs');
   tabs.replaceChildren(h('div', { class: 'in' }, TABS.map(([k, l, ic]) => h('button', { class: 'tab', 'aria-current': state.tab === k ? 'page' : null, onclick: () => { state.tab = k; render(); window.scrollTo(0, 0); } }, svgIcon(ic), l))));
 }
