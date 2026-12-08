@@ -172,6 +172,20 @@ button.rowbtn:first-child { border-top: 0; }
 .disc { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); font-size: 15px; }
 .cell[disabled] .disc { border-color: transparent; }
 .cell.hit .disc { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-contrast); font-weight: 700; }
+.huge { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.huge .small { font-weight: 500; }
+.gauge { position: relative; padding-top: 14px; padding-bottom: 22px; }
+.gbar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; gap: 2px; }
+.gbar .z { display: block; height: 100%; opacity: .3; }
+.gbar .z.act { opacity: 1; }
+.z.ok { background: var(--ok); } .z.good { background: var(--good); } .z.junk { background: var(--junk); }
+.gmark { position: absolute; top: 0; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 10px solid var(--text); transform: translateX(-50%); }
+.gtick { position: absolute; bottom: 0; font-size: 12px; color: var(--muted); transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.spark { width: 100%; height: auto; display: block; }
+.spark text { fill: var(--muted); font-size: 11px; }
+.spark .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.spark .dot { fill: var(--accent); }
+.spark .grid { stroke: var(--line); stroke-width: 1; }
 .fold { gap: 0; }
 .fold summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; }
 .fold summary::-webkit-details-marker { display: none; }
@@ -187,7 +201,7 @@ button.rowbtn:first-child { border-top: 0; }
 
 /* tab bar */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); z-index: 20; }
-.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .tab { border: 0; background: transparent; color: var(--muted); min-height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
@@ -998,7 +1012,6 @@ function renderReview() {
   }
   root.insertBefore(calCard, root.children[1]);
 
-  { const wr = latestDay('weight'); const hm0 = num(c.heightCm) / 100; root.append(foldCard('body', bodyCard(), wr && hm0 > 0.5 ? `${fmt(wr.data.weight)} kg · BMI ${fmt(wr.data.weight / (hm0 * hm0))}` : 'BMI, body fat, measurements')); }
 
   // targets
   const tg = (k, l) => field(l, h('input', { type: 'number', inputmode: 'numeric', min: '0', value: c[k], onchange: (e) => { const r = list('settings')[0]; const v = num(e.target.value); if (v != null && r) { r.data = { ...r.data, [k]: v }; persist(r); toast('Saved'); } } }), nid());
@@ -1047,7 +1060,7 @@ function renderReview() {
   return root;
 }
 
-/* ============ Body: BMI and body fat estimates ============ */
+/* ============ Body tab: weight, BMI, body fat, measurements ============ */
 const latestDay = (k) => list('day').filter((d) => d.data[k] > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
 function bmiBand(b) {
   if (b < 18.5) return ['Underweight', 'ok'];
@@ -1055,64 +1068,123 @@ function bmiBand(b) {
   if (b < 25) return ['Overweight', 'ok'];
   return ['Obese', 'junk'];
 }
-function bodyCard() {
-  const c = cfg(); const s = list('settings')[0];
-  const setS = (patch) => { if (!s) return; s.data = { ...s.data, ...patch }; persist(s); render(); };
-  const setM = (k) => (e) => { setDay(todayS(), { [k]: num(e.target.value) }); render(); };
-  const wRec = latestDay('weight'); const hm = num(c.heightCm) / 100; const male = c.sex === 'male'; const female = c.sex === 'female';
-  const waist = latestDay('waist'), neck = latestDay('neck'), hip = latestDay('hip');
-  const card = h('div', { class: 'card' }, h('h2', {}, 'Body'),
-    h('p', { class: 'muted small' }, 'Estimates only. Weight comes from the Movement box on Today. Measurements are saved on today\'s date so you can see change over time.'),
-    h('div', { class: 'row' },
-      h('div', { class: 'grow' }, field('Height, cm', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: c.heightCm ?? '', onchange: (e) => setS({ heightCm: num(e.target.value) }) }), nid())),
-      h('div', { class: 'grow' }, field('Age', h('input', { type: 'number', inputmode: 'numeric', min: '0', value: c.age ?? '', onchange: (e) => setS({ age: num(e.target.value) }) }), nid()))),
-    field('Sex (used by the formulas)', h('select', { onchange: (e) => setS({ sex: e.target.value }) },
-      [['', 'Choose…'], ['male', 'Male'], ['female', 'Female']].map(([v, l]) => h('option', { value: v, selected: (c.sex || '') === v }, l))), nid()),
-    h('div', { class: 'row' },
-      h('div', { class: 'grow' }, field('Waist, cm (at navel)', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: waist?.data.waist ?? '', onchange: setM('waist') }), nid())),
-      h('div', { class: 'grow' }, field('Neck, cm', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: neck?.data.neck ?? '', onchange: setM('neck') }), nid()))),
-    h('div', { class: 'row' },
-      h('div', { class: 'grow' }, field('Chest, cm', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: latestDay('chest')?.data.chest ?? '', onchange: setM('chest') }), nid())),
-      h('div', { class: 'grow' }, field('Biceps, cm (flexed)', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: latestDay('biceps')?.data.biceps ?? '', onchange: setM('biceps') }), nid()))),
-    female && field('Hip, cm (widest point)', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: hip?.data.hip ?? '', onchange: setM('hip') }), nid()));
-
-  const out = h('div', { class: 'list', style: 'border-top:1px solid var(--line);padding-top:10px' });
-  const row = (l, v, sub) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, l), sub && h('div', { class: 'sub' }, sub)), h('div', { class: 'num', style: 'font-weight:700;text-align:right' }, v));
-  if (!(hm > 0.5)) { out.append(h('p', { class: 'empty' }, 'Enter your height to see BMI.')); }
-  else if (!wRec) { out.append(h('p', { class: 'empty' }, 'Log your body weight on Today to see BMI.')); }
-  else {
-    const w = wRec.data.weight; const bmi = w / (hm * hm); const [band, cls] = bmiBand(bmi);
-    out.append(row('Weight', `${fmt(w)} kg`, `logged ${dayLabel(wRec.date)}`),
-      h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, 'BMI'), h('div', { class: 'sub' }, 'South Asian cut-offs: healthy 18.5 to 22.9')),
-        h('span', { class: 'pill ' + cls }, band), h('div', { class: 'num', style: 'font-weight:700;min-width:44px;text-align:right' }, fmt(bmi))),
-      row('Healthy weight for your height', `${fmt(18.5 * hm * hm)} to ${fmt(22.9 * hm * hm)} kg`));
-    const est = [];
-    const wc = waist?.data.waist, nc = neck?.data.neck, hc = hip?.data.hip, h100 = hm * 100;
-    if ((male || female) && wc && nc && h100) {
-      let bf = null;
-      if (male && wc > nc) bf = 495 / (1.0324 - 0.19077 * Math.log10(wc - nc) + 0.15456 * Math.log10(h100)) - 450;
-      if (female && hc && wc + hc > nc) bf = 495 / (1.29579 - 0.35004 * Math.log10(wc + hc - nc) + 0.221 * Math.log10(h100)) - 450;
-      if (bf != null && bf > 2 && bf < 60) est.push(['Body fat (tape measure)', bf, 'US Navy method']);
-    }
-    const age = num(c.age);
-    if ((male || female) && age > 0) {
-      const bf = 1.2 * bmi + 0.23 * age - 10.8 * (male ? 1 : 0) - 5.4;
-      if (bf > 2 && bf < 60) est.push(['Body fat (from BMI and age)', bf, 'Deurenberg formula']);
-    }
-    for (const [l, bf, m] of est) out.append(row(l, `${fmt(bf)}%`, `${m} · lean mass about ${fmt(w * (1 - bf / 100))} kg`));
-    if (!est.length) out.append(h('p', { class: 'empty' }, 'For a body fat estimate, choose a sex and add your age, or add waist and neck measurements.'));
-    out.append(h('p', { class: 'muted small', style: 'padding-top:8px' }, 'BMI cannot tell muscle from fat, so it can read high as you gain muscle. Body fat formulas are often off by 3 to 5 points. Use the trend, not a single reading. Not medical advice.'));
+function bodyFatEstimates(w, bmi, c) {
+  const male = c.sex === 'male', female = c.sex === 'female'; const out = [];
+  const wc = latestDay('waist')?.data.waist, nc = latestDay('neck')?.data.neck, hc = latestDay('hip')?.data.hip, ht = num(c.heightCm);
+  if ((male || female) && wc && nc && ht) {
+    let bf = null;
+    if (male && wc > nc) bf = 495 / (1.0324 - 0.19077 * Math.log10(wc - nc) + 0.15456 * Math.log10(ht)) - 450;
+    if (female && hc && wc + hc > nc) bf = 495 / (1.29579 - 0.35004 * Math.log10(wc + hc - nc) + 0.221 * Math.log10(ht)) - 450;
+    if (bf != null && bf > 2 && bf < 60) out.push({ label: 'Tape measure', bf, method: 'US Navy method' });
   }
-  card.append(out);
-  const mrows = [['waist', 'Waist'], ['chest', 'Chest'], ['biceps', 'Biceps'], ['neck', 'Neck'], ...(female ? [['hip', 'Hip']] : [])].map(([k, l]) => {
+  const age = num(c.age);
+  if ((male || female) && age > 0 && bmi) {
+    const bf = 1.2 * bmi + 0.23 * age - 10.8 * (male ? 1 : 0) - 5.4;
+    if (bf > 2 && bf < 60) out.push({ label: 'From BMI and age', bf, method: 'Deurenberg formula' });
+  }
+  return out;
+}
+function gauge(bmi) {
+  const MIN = 15, MAX = 32; const pos = (v) => Math.max(0, Math.min(100, ((v - MIN) / (MAX - MIN)) * 100));
+  const idx = bmi < 18.5 ? 0 : bmi < 23 ? 1 : bmi < 25 ? 2 : 3;
+  const zones = [[MIN, 18.5, 'ok'], [18.5, 23, 'good'], [23, 25, 'ok'], [25, MAX, 'junk']];
+  const bar = h('div', { class: 'gbar' }, zones.map(([lo, hi, cl], i) => { const z = h('i', { class: 'z ' + cl + (i === idx ? ' act' : '') }); z.style.width = (pos(hi) - pos(lo)) + '%'; return z; }));
+  const mark = h('span', { class: 'gmark' }); mark.style.left = pos(bmi) + '%';
+  return h('div', { class: 'gauge', role: 'img', 'aria-label': `BMI ${fmt(bmi)}, ${bmiBand(bmi)[0]}` }, mark, bar,
+    [18.5, 23, 25].map((v) => { const t = h('span', { class: 'gtick' }, String(v)); t.style.left = pos(v) + '%'; return t; }));
+}
+function sparkline(pts) {
+  const W = 300, H = 108, L = 6, R = 10, T = 14, B = 36;
+  const vs = pts.map((p) => p.v); let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (hi - lo < 0.6) { const m = (hi + lo) / 2; lo = m - 0.3; hi = m + 0.3; }
+  const x = (i) => L + (W - L - R) * (pts.length === 1 ? 0 : i / (pts.length - 1));
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1];
+  const short = (d) => parseD(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend from ${fmt(pts[0].v)} to ${fmt(last.v)} kg">
+    <line class="grid" x1="${L}" x2="${W - R}" y1="${y(hi).toFixed(1)}" y2="${y(hi).toFixed(1)}"/><line class="grid" x1="${L}" x2="${W - R}" y1="${y(lo).toFixed(1)}" y2="${y(lo).toFixed(1)}"/>
+    <polyline class="ln" points="${line}"/><circle class="dot" cx="${x(pts.length - 1).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="4.5"/>
+    <text x="${L}" y="${(y(hi) - 4).toFixed(1)}">${fmt(hi)} kg</text><text x="${L}" y="${(y(lo) + 12).toFixed(1)}">${fmt(lo)} kg</text>
+    <text x="${L}" y="${H - 4}">${short(pts[0].date)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${short(last.date)}</text></svg>`;
+  return wrap.firstChild;
+}
+function bodySheet() {
+  const c = cfg(); const female = c.sex === 'female';
+  const d = { heightCm: c.heightCm ?? '', age: c.age ?? '', sex: c.sex || '', weight: '', waist: '', neck: '', chest: '', biceps: '', hip: '' };
+  const last = (k) => latestDay(k)?.data[k];
+  const mk = (k, l) => h('div', { class: 'grow' }, field(l, h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: last(k) ? `last: ${fmt(last(k))}` : '', value: d[k], oninput: (e) => { d[k] = e.target.value; } }), nid()));
+  const body = h('div', { class: 'stack' },
+    h('p', { class: 'muted small' }, 'Fill in only what you measured today. Blank boxes keep their last value.'),
+    h('div', { class: 'row' }, mk('weight', 'Weight, kg'), mk('heightCm', 'Height, cm')),
+    h('div', { class: 'row' }, mk('age', 'Age'), h('div', { class: 'grow' }, field('Sex (for the formulas)', h('select', { onchange: (e) => { d.sex = e.target.value; } }, [['', 'Choose…'], ['male', 'Male'], ['female', 'Female']].map(([v, l]) => h('option', { value: v, selected: d.sex === v }, l))), nid()))),
+    h('div', { class: 'row' }, mk('waist', 'Waist, cm (navel)'), mk('neck', 'Neck, cm')),
+    h('div', { class: 'row' }, mk('chest', 'Chest, cm'), mk('biceps', 'Biceps, cm (flexed)')),
+    h('div', { class: 'row' }, mk('hip', 'Hip, cm (women\'s formula)'), h('div', { class: 'grow' })),
+    h('button', { class: 'btn primary', onclick: () => {
+      const s = list('settings')[0];
+      if (s) { s.data = { ...s.data, heightCm: num(d.heightCm) ?? s.data.heightCm, age: num(d.age) ?? s.data.age, sex: d.sex }; persist(s); }
+      const patch = {};
+      for (const k of ['weight', 'waist', 'neck', 'chest', 'biceps', 'hip']) { const v = num(d[k]); if (v != null && v > 0) patch[k] = v; }
+      if (Object.keys(patch).length) setDay(todayS(), patch);
+      closeSheet(); render();
+    } }, 'Save'));
+  openSheet('Update body details', body);
+}
+function renderBody() {
+  const c = cfg(); const ht = num(c.heightCm); const hm = ht > 50 ? ht / 100 : 0;
+  const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Body'), h('button', { class: 'btn small primary', onclick: bodySheet }, '+ Update')));
+  const wl = list('day').filter((d) => d.data.weight > 0).sort((a, b) => a.date.localeCompare(b.date));
+  const wRec = wl[wl.length - 1];
+  const row = (l, v, sub) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, l), sub && h('div', { class: 'sub' }, sub)), h('div', { class: 'num', style: 'font-weight:700;text-align:right' }, v));
+
+  if (!wRec) {
+    root.append(h('div', { class: 'card' }, h('h2', {}, 'Start here'), h('p', { class: 'empty' }, 'Add your weight and height to see BMI, a healthy weight range, a weight trend and body fat estimates.'), h('button', { class: 'btn primary', onclick: bodySheet }, 'Add details')));
+  } else {
+    const w = wRec.data.weight; const prev = wl.length > 1 ? wl[wl.length - 2] : null;
+    const bmi = hm ? w / (hm * hm) : null; const delta = prev ? Math.round((w - prev.data.weight) * 10) / 10 : null;
+    const hero = h('div', { class: 'card' },
+      h('div', { class: 'row between', style: 'align-items:flex-start' },
+        h('div', {}, h('span', { class: 'eyebrow' }, 'Weight'), h('div', { class: 'huge num' }, fmt(w), h('span', { class: 'muted small' }, ' kg')),
+          h('div', { class: 'muted small' }, `logged ${dayLabel(wRec.date)}`, delta != null ? ` · ${delta > 0 ? '+' : ''}${fmt(delta)} kg since ${dayLabel(prev.date)}` : '')),
+        bmi ? h('div', { style: 'text-align:right' }, h('span', { class: 'eyebrow' }, 'BMI'), h('div', { class: 'huge num' }, fmt(bmi)), h('span', { class: 'pill ' + bmiBand(bmi)[1] }, bmiBand(bmi)[0])) : null));
+    if (bmi) {
+      const lo = 18.5 * hm * hm, hi = 22.9 * hm * hm;
+      hero.append(gauge(bmi), h('p', { class: 'small' }, `Healthy weight for ${fmt(ht)} cm: `, h('b', { class: 'num' }, `${fmt(lo)} to ${fmt(hi)} kg`), w < lo ? ` · you are ${fmt(lo - w)} kg below` : w > hi ? ` · you are ${fmt(w - hi)} kg above` : ' · you are in range'),
+        h('p', { class: 'muted small' }, 'South Asian cut-offs. BMI cannot tell muscle from fat, so it can read high as you gain muscle.'));
+    } else hero.append(h('p', { class: 'empty' }, 'Add your height to see BMI.'), h('button', { class: 'btn small', onclick: bodySheet }, 'Add height'));
+    root.append(hero);
+
+    if (bmi) {
+      const est = bodyFatEstimates(w, bmi, c);
+      const fat = h('div', { class: 'card' }, h('h2', {}, 'Body fat'));
+      if (est.length) {
+        fat.append(h('div', { class: 'two' }, est.map((e) => h('div', { class: 'meter' }, h('span', { class: 'eyebrow' }, e.label), h('div', { class: 'big num' }, `${fmt(e.bf)}%`), h('div', { class: 'muted small' }, e.method)))),
+          h('p', { class: 'small' }, `Lean mass about ${fmt(w * (1 - est[0].bf / 100))} kg`, h('span', { class: 'muted' }, ` (from the ${est[0].method} figure)`)),
+          h('p', { class: 'muted small' }, 'Formulas are often off by 3 to 5 points. Watch the trend, not one reading. Not medical advice.'));
+      } else fat.append(h('p', { class: 'empty' }, 'Add your sex and age for one estimate, or sex, waist and neck for another.'), h('button', { class: 'btn small', onclick: bodySheet }, 'Add details'));
+      root.append(fat);
+    }
+
+    const pts = wl.slice(-30).map((r) => ({ date: r.date, v: r.data.weight }));
+    const trend = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Weight trend'), h('span', { class: 'muted small' }, pts.length > 1 ? `last ${pts.length} entries` : '')));
+    if (pts.length > 1) {
+      const net = Math.round((pts[pts.length - 1].v - pts[0].v) * 10) / 10;
+      trend.append(h('p', { class: 'small num' }, `${fmt(pts[0].v)} → ${fmt(pts[pts.length - 1].v)} kg · `, h('b', {}, `${net > 0 ? '+' : ''}${fmt(net)} kg`)), sparkline(pts));
+    } else trend.append(h('p', { class: 'empty' }, 'Log your weight on two or more days to see a trend.'));
+    root.append(trend);
+  }
+
+  const mrows = [['waist', 'Waist'], ['chest', 'Chest'], ['biceps', 'Biceps'], ['neck', 'Neck'], ['hip', 'Hip']].map(([k, l]) => {
     const ds = list('day').filter((d) => d.data[k] > 0).sort((a, b) => b.date.localeCompare(a.date));
     if (!ds.length) return null;
-    const cur = ds[0], prev = ds[1];
-    const dlt = prev ? Math.round((cur.data[k] - prev.data[k]) * 10) / 10 : null;
+    const cur = ds[0], prev = ds[1]; const dlt = prev ? Math.round((cur.data[k] - prev.data[k]) * 10) / 10 : null;
     return row(l, `${fmt(cur.data[k])} cm`, dlt == null ? `logged ${dayLabel(cur.date)}` : `${dlt > 0 ? '+' : ''}${fmt(dlt)} cm since ${dayLabel(prev.date)}`);
   }).filter(Boolean);
-  if (mrows.length) card.append(h('div', { class: 'list', style: 'border-top:1px solid var(--line);padding-top:10px' }, h('span', { class: 'eyebrow', style: 'padding-bottom:6px' }, 'Measurements'), mrows));
-  return card;
+  root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Measurements'), h('button', { class: 'btn small', onclick: bodySheet }, '+ Log')),
+    mrows.length ? h('div', { class: 'list' }, mrows) : h('p', { class: 'empty' }, 'Measure waist, chest and biceps about once a month, at the same spot and time of day.')));
+  return root;
 }
 
 /* A card whose title row opens and closes it. Moves the card's own h2 into the summary. */
@@ -1130,6 +1202,7 @@ const TABS = [
   ['today', 'Today', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'],
   ['gym', 'Gym', '<path d="M6 8v8M3.5 10v4M18 8v8M20.5 10v4M6 12h12"/>'],
   ['food', 'Food', '<path d="M4 11h16a8 8 0 0 1-16 0zM9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3"/>'],
+  ['body', 'Body', '<circle cx="12" cy="6.5" r="3"/><path d="M6 21v-3.5a6 6 0 0 1 12 0V21"/>'],
   ['review', 'Review', '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
 ];
 let wakeLock = null;
@@ -1145,7 +1218,7 @@ const wantWake = () => state.tab === 'gym' && !!workoutOn(state.date);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(wantWake()); });
 function render() {
   const app = document.getElementById('app');
-  const view = { today: renderToday, gym: renderGym, food: renderFood, review: renderReview }[state.tab]();
+  const view = { today: renderToday, gym: renderGym, food: renderFood, body: renderBody, review: renderReview }[state.tab]();
   app.replaceChildren(view);
   wake(wantWake());
   const tabs = document.getElementById('tabs');
