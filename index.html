@@ -781,6 +781,40 @@ function foodSheet(rec) {
   openSheet(rec ? 'Edit ingredient' : 'New ingredient', body);
 }
 
+function parseFoods(text) {
+  const out = [], bad = [];
+  for (const raw of text.split(/\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const parts = line.split(/\s*[|\t,;]\s*/).filter((x) => x !== '');
+    const name = parts[0]; const nums = []; let ml = false; let pieceG;
+    for (const x of parts.slice(1)) { if (/^ml$/i.test(x)) ml = true; else { const v = Number(x.replace(/[^0-9.]/g, '')); if (x.replace(/[^0-9.]/g, '') !== '' && !Number.isNaN(v)) nums.push(v); } }
+    if (!name || /^\d/.test(name) || nums.length < 4) { bad.push(line); continue; }
+    const [kcal, p, c, f, piece] = nums; if (piece) pieceG = piece;
+    out.push({ name, unit: ml ? 'ml' : 'g', kcal, p, c, f, pieceG, density: ml ? 1 : undefined });
+  }
+  return { out, bad };
+}
+
+function importSheet() {
+  const ta = h('textarea', { rows: 9, placeholder: 'Name, kcal, protein, carbs, fat per 100 g\nDates, 280, 2.5, 75, 0.4, 8\nMilk, 60, 3.2, 4.8, 3.3, ml', 'aria-label': 'Foods to import', style: 'width:100%' });
+  const msg = h('p', { class: 'muted small', role: 'status' });
+  const body = h('div', { class: 'stack' },
+    h('p', { class: 'muted small' }, 'One item per line: name, calories, protein, carbs, fat (all per 100 g or 100 ml). Optional after that: weight of one piece in g, and the word ml for liquids. An item with the same name is updated.'),
+    ta, msg,
+    h('button', { class: 'btn primary', onclick: () => {
+      const { out, bad } = parseFoods(ta.value);
+      if (!out.length) { msg.textContent = bad.length ? `Could not read: ${bad[0]}` : 'Nothing to add yet.'; return; }
+      let add = 0, upd = 0;
+      for (const f of out) {
+        const ex = list('food').find((x) => x.data.name.toLowerCase() === f.name.toLowerCase());
+        const data = { ...f }; Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]);
+        if (ex) { ex.data = { ...ex.data, ...data }; persist(ex); upd++; } else { create('food', todayS(), data); add++; }
+      }
+      closeSheet(); render(); toast(`Added ${add}, updated ${upd}${bad.length ? `, skipped ${bad.length}` : ''}`);
+    } }, 'Add to library'));
+  openSheet('Paste a list', body);
+}
+
 function recipeSheet(rec) {
   const d = rec ? { name: rec.data.name, quality: rec.data.quality || 'good', slot: rec.data.slot || '', items: rec.data.items.map((i) => ({ ...i })) } : { name: '', quality: 'good', slot: '', items: [{ foodId: '', qty: '', unit: 'g' }] };
   const body = h('div', { class: 'stack' });
@@ -923,7 +957,7 @@ function renderGym() {
 function renderFood() {
   const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Food library')));
   const foods = list('food').slice().sort((a, b) => a.data.name.localeCompare(b.data.name));
-  const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients'), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New')));
+  const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients'), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => importSheet() }, 'Paste list'), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New'))));
   if (!foods.length) {
     fc.append(h('p', { class: 'empty' }, 'Weigh your regular items once, then reuse them. Start with common foods and edit the values to match your packs.'),
       h('button', { class: 'btn', onclick: () => { STARTER_FOODS.forEach((f) => create('food', todayS(), { ...f })); render(); toast('Added 10 common foods. Values are approximate.'); } }, 'Add common foods'));
