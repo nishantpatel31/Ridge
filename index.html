@@ -179,6 +179,14 @@ button.rowbtn:first-child { border-top: 0; }
 .mini { width: 100%; height: 28px; }
 .mini polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mini circle { fill: var(--accent); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chkrow { display: flex; gap: 4px; justify-content: space-between; }
+.chk { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
+.chk i { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; color: #fff; }
+.chk.on { color: var(--good); background: var(--good-soft); border-color: transparent; }
+.chk.on i { background: var(--good); border-color: var(--good); }
+.card > .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.card > .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wday { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .wbar { width: 100%; height: 72px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
@@ -981,6 +989,9 @@ function renderToday() {
       h('div', { class: 'kside' }, h('b', { class: 'num' }, kc(c.kcal)), h('span', {}, 'Goal'))),
     h('div', { class: 'macs' }, mac('Protein', t.p, c.protein), mac('Carbs', t.c, carbT), mac('Fat', t.f, fatT))));
 
+  const ckT = checks(date); const SHORT = { meals: 'Meals', protein: 'Protein', gym: 'Gym', physio: 'Physio', steps: 'Steps' };
+  root.append(h('div', { class: 'chkrow', role: 'group', 'aria-label': 'Checks for this day' }, Object.keys(SHORT).map((k) => h('span', { class: 'chk' + (ckT[k] ? ' on' : '') }, h('i', { 'aria-hidden': 'true' }, ckT[k] ? '✓' : ''), SHORT[k], h('span', { class: 'sr' }, ckT[k] ? ' met' : ' not met')))));
+
   const recs = list('recipe');
   if (recs.length) {
     root.append(h('div', { class: 'quick' }, h('span', { class: 'eyebrow' }, 'One tap'),
@@ -1012,14 +1023,18 @@ function renderToday() {
 
   const gm = workoutOn(date);
   const stepsIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', placeholder: '0', value: dr?.data.steps ?? '', onchange: (e) => { setDay(date, { steps: num(e.target.value) || 0 }); render(); } });
-  const wtIn = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: 'kg', value: dr?.data.weight ?? '', onchange: (e) => { setDay(date, { weight: num(e.target.value) }); } });
-  root.append(h('div', { class: 'card' }, h('h2', {}, 'Movement'),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, field('Steps', stepsIn, nid())), h('div', { class: 'grow' }, field('Body weight, kg', wtIn, nid()))),
+  const stepsNow = dr?.data.steps || 0;
+  const lw = latestDay('weight'); const dAgo = lw ? Math.round((new Date(todayS() + 'T00:00:00') - new Date(lw.date + 'T00:00:00')) / 864e5) : null;
+  const weighRow = (dAgo == null || dAgo >= 7)
+    ? h('div', { class: 'notice row between' }, h('span', {}, lw ? `Weekly weigh-in: last ${fmt(lw.data.weight)} kg, ${dAgo} days ago.` : 'No weight logged yet.'), h('button', { class: 'btn small', onclick: bodySheet }, 'Log weight'))
+    : h('p', { class: 'muted small num' }, `Weight ${fmt(lw.data.weight)} kg · logged ${dayLabel(lw.date)}. Update it on the Body tab.`);
+  root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Movement'), h('span', { class: 'muted small num' }, `${stepsNow ? Math.round(Math.min(100, (stepsNow / c.steps) * 100)) : 0}% of ${kc(c.steps)} steps`)),
+    field('Steps today', stepsIn, nid()),
+    h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (stepsNow / c.steps) * 100)}%` })),
     h('div', { class: 'row' },
       h('button', { class: 'btn grow', 'aria-pressed': String(!!dr?.data.physio), onclick: () => { setDay(date, { physio: !dr?.data.physio }); render(); } }, dr?.data.physio ? '✓ Physio done' : 'Physio done?'),
-      h('button', { class: 'btn grow', onclick: () => { state.tab = 'gym'; render(); } }, gymDone(gm) ? `Gym · ${gm.data.exercises.length} exercises` : 'Open gym'))));
-  const sc = score(date);
-  root.append(h('p', { class: 'muted small num', style: 'text-align:center' }, `${sc} of 5 checks met for this day`));
+      h('button', { class: 'btn grow', onclick: () => { state.tab = 'gym'; render(); } }, gymDone(gm) ? `Gym · ${gm.data.exercises.length} exercises` : 'Open gym')),
+    weighRow));
   root.append(h('button', { class: 'fab', 'aria-label': 'Add meal', onclick: () => mealSheet(date) }, '+ Meal'));
   return root;
 }
