@@ -156,6 +156,26 @@ button.rowbtn:first-child { border-top: 0; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .5; }
 .dots i.on { background: var(--accent); border-color: var(--accent); opacity: 1; }
 .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.khero { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.kside { display: flex; flex-direction: column; align-items: center; }
+.kside b { font-size: 20px; } .kside span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.kmid { position: relative; width: 132px; height: 132px; }
+.kring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.kring circle { fill: none; stroke-width: 10; }
+.kring .trk { stroke: var(--line); } .kring .val { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset var(--motion); } .kring .val.over { stroke: var(--junk); }
+.kc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.kc b { font-size: 26px; line-height: 1.1; } .kc span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.macs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mac { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mac .row { flex-direction: column; align-items: flex-start; gap: 0; }
+.mac .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.mac .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.slots { display: flex; flex-direction: column; gap: 8px; }
+.slotbox { background: var(--bg); border-radius: 12px; padding: 8px 12px; }
+.slothead { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.sname { font-weight: 700; }
+.slotbox .list { padding-bottom: 4px; }
+.slotbox .item:first-child { padding-top: 4px; }
 .wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wday { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .wbar { width: 100%; height: 72px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
@@ -795,9 +815,19 @@ function renderToday() {
   if (state.memory) root.append(h('div', { class: 'notice' }, 'This browser is blocking storage. Entries last only until you close the page.'));
   else if (needsBackup) root.append(h('div', { class: 'notice row between' }, h('span', {}, 'No backup yet. A cleared browser would erase your log.'), h('button', { class: 'btn small', onclick: () => { (state.fold ||= {}).backup = true; state.tab = 'review'; render(); window.scrollTo(0, 0); } }, 'Back up')));
 
+  const fatT = Math.round((c.kcal * 0.25) / 9), carbT = Math.max(0, Math.round((c.kcal - c.protein * 4 - fatT * 9) / 4));
+  const left = c.kcal - t.kcal; const frac = Math.max(0, Math.min(1, c.kcal ? t.kcal / c.kcal : 0));
+  const R = 52, CIRC = 2 * Math.PI * R;
+  const NSV = 'http://www.w3.org/2000/svg';
+  const ringSvg = document.createElementNS(NSV, 'svg'); ringSvg.setAttribute('viewBox', '0 0 120 120'); ringSvg.setAttribute('class', 'kring'); ringSvg.setAttribute('aria-hidden', 'true');
+  for (const [cls, off] of [['trk', 0], ['val', CIRC * (1 - frac)]]) { const ci = document.createElementNS(NSV, 'circle'); ci.setAttribute('cx', 60); ci.setAttribute('cy', 60); ci.setAttribute('r', R); ci.setAttribute('class', cls + (cls === 'val' && left < 0 ? ' over' : '')); if (cls === 'val') { ci.setAttribute('stroke-dasharray', CIRC); ci.setAttribute('stroke-dashoffset', off); } ringSvg.append(ci); }
+  const mac = (l, v, tgt) => h('div', { class: 'mac' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, l), h('span', { class: 'small num' }, `${fmt(v)} / ${tgt} g`)), h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, tgt ? (v / tgt) * 100 : 0)}%` })));
   root.append(h('div', { class: 'card' },
-    h('div', { class: 'two' }, meter('Calories', t.kcal, c.kcal, 'kcal'), meter('Protein', t.p, c.protein, 'g')),
-    h('p', { class: 'muted small num' }, `Carbs ${fmt(t.c)} g · Fat ${fmt(t.f)} g`)));
+    h('div', { class: 'khero' },
+      h('div', { class: 'kside' }, h('b', { class: 'num' }, kc(t.kcal)), h('span', {}, 'Eaten')),
+      h('div', { class: 'kmid' }, ringSvg, h('div', { class: 'kc' }, h('b', { class: 'num' }, kc(Math.abs(left))), h('span', {}, left < 0 ? 'kcal over' : 'kcal left'))),
+      h('div', { class: 'kside' }, h('b', { class: 'num' }, kc(c.kcal)), h('span', {}, 'Goal'))),
+    h('div', { class: 'macs' }, mac('Protein', t.p, c.protein), mac('Carbs', t.c, carbT), mac('Fat', t.f, fatT))));
 
   const recs = list('recipe');
   if (recs.length) {
@@ -809,21 +839,23 @@ function renderToday() {
       } }, '+ ' + r.data.name)))));
   }
 
-  const mealsCard = h('div', { class: 'card' }, h('h2', {}, 'Meals'));
-  if (!ms.length) mealsCard.append(h('p', { class: 'empty' }, 'Nothing logged for this day yet. Tap + Meal to add one.'));
-  else {
-    const lst = h('div', { class: 'list' });
-    for (const slot of SLOTS) {
-      const inSlot = ms.filter((m) => (m.data.slot || 'Other') === slot);
-      if (!inSlot.length) continue;
-      lst.append(h('div', { class: 'slot' }, slot));
-      for (const m of inSlot) lst.append(h('div', { class: 'item' },
+  const mealsCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Meals'), ms.length ? h('span', { class: 'muted small num' }, `${ms.length} logged`) : null));
+  const yday = mealsOn(addDays(date, -1));
+  if (!ms.length && yday.length) mealsCard.append(h('button', { class: 'btn', onclick: () => { yday.forEach((m) => create('meal', date, { ...m.data }, ['food'])); render(); toast('Copied from yesterday'); } }, `↻ Copy yesterday (${yday.length} meal${yday.length > 1 ? 's' : ''})`));
+  const lst = h('div', { class: 'slots' });
+  for (const slot of SLOTS) {
+    const inSlot = ms.filter((m) => (m.data.slot || 'Other') === slot);
+    if (slot === 'Other' && !inSlot.length) continue;
+    const st = sumMeals(inSlot);
+    lst.append(h('div', { class: 'slotbox' },
+      h('div', { class: 'slothead' }, h('span', { class: 'sname' }, slot), h('span', { class: 'muted small num grow' }, inSlot.length ? `${kc(st.kcal)} kcal` : ''),
+        h('button', { class: 'btn small icon', 'aria-label': 'Add to ' + slot, onclick: () => mealSheet(date, { slot }) }, '+')),
+      inSlot.length ? h('div', { class: 'list' }, inSlot.map((m) => h('div', { class: 'item' },
         h('div', { class: 'grow' }, h('div', { class: 'name' }, m.data.name), h('div', { class: 'sub num' }, `${m.data.est ? '~' : ''}${kc(m.data.kcal)} kcal · P ${fmt(m.data.p)} g`)),
         h('span', { class: 'pill ' + (m.data.quality || 'ok') }, QUAL[m.data.quality] || 'Okay'),
-        h('button', { class: 'btn small icon ghost', 'aria-label': 'Remove ' + m.data.name, onclick: () => drop(m, m.data.name) }, '✕')));
-    }
-    mealsCard.append(lst);
+        h('button', { class: 'btn small icon ghost', 'aria-label': 'Remove ' + m.data.name, onclick: () => drop(m, m.data.name) }, '✕')))) : null));
   }
+  mealsCard.append(lst);
   root.append(mealsCard);
 
   const gm = workoutOn(date);
