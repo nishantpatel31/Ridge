@@ -172,6 +172,13 @@ button.rowbtn:first-child { border-top: 0; }
 .disc { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); font-size: 15px; }
 .cell[disabled] .disc { border-color: transparent; }
 .cell.hit .disc { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-contrast); font-weight: 700; }
+.fold { gap: 0; }
+.fold summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold .name { display: block; font-weight: 700; font-size: 17px; }
+.fold .sub { display: block; font-size: 14px; color: var(--muted); }
+.fold .chev { color: var(--muted); font-size: 22px; transition: transform var(--motion); }
+.fold[open] .chev { transform: rotate(90deg); }
 .chip.sm { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .chip[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-contrast); border-color: transparent; }
 .check { display: flex; align-items: center; gap: 8px; }
@@ -649,7 +656,7 @@ function mealSheet(date, preset) {
     if (m.mode === 'saved') {
       if (!list('recipe').length) body.append(h('p', { class: 'empty' }, 'No saved meals yet. Build one in the Food tab, or use Ingredients.'));
       else {
-        body.append(h('div', { class: 'chips' }, list('recipe').map((r) => h('button', { class: 'chip', 'aria-pressed': String(m.recipeId === r.id), style: m.recipeId === r.id ? 'background:var(--accent-fill);color:var(--accent-contrast);border-color:transparent' : null, onclick: () => { m.recipeId = r.id; m.name = r.data.name; m.quality = r.data.quality || 'good'; draw(); } }, r.data.name))));
+        body.append(h('div', { class: 'chips' }, list('recipe').map((r) => h('button', { class: 'chip', 'aria-pressed': String(m.recipeId === r.id), style: m.recipeId === r.id ? 'background:var(--accent-fill);color:var(--accent-contrast);border-color:transparent' : null, onclick: () => { m.recipeId = r.id; m.name = r.data.name; m.quality = r.data.quality || 'good'; if (r.data.slot) m.slot = r.data.slot; draw(); } }, r.data.name))));
         if (m.recipeId) { const rc = list('recipe').find((r) => r.id === m.recipeId); const c = calcRows(rc.data.items).t; body.append(h('p', { class: 'muted num' }, `${kc(c.kcal)} kcal · protein ${fmt(c.p)} g`)); }
       }
     } else if (m.mode === 'ingr') {
@@ -670,7 +677,7 @@ function mealSheet(date, preset) {
     body.append(field('Meal', slotSel, nid()),
       h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Quality'),
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Quality' }, Object.entries(QUAL).map(([k, l]) => h('button', { 'aria-pressed': String(m.quality === k), onclick: () => { m.quality = k; draw(); } }, l)))),
-      m.mode !== 'saved' && h('label', { class: 'row', style: 'min-height:44px' }, h('input', { type: 'checkbox', style: 'width:22px;min-height:22px', checked: m.est, onchange: (e) => { m.est = e.target.checked; } }), h('span', {}, 'Portion is estimated')),
+      m.mode !== 'saved' ? h('label', { class: 'row', style: 'min-height:44px' }, h('input', { type: 'checkbox', style: 'width:22px;min-height:22px', checked: m.est, onchange: (e) => { m.est = e.target.checked; } }), h('span', {}, 'Portion is estimated')) : '',
       h('button', { class: 'btn primary', onclick: save }, 'Add meal'));
   }
   function save() {
@@ -719,7 +726,7 @@ function foodSheet(rec) {
 }
 
 function recipeSheet(rec) {
-  const d = rec ? { name: rec.data.name, quality: rec.data.quality || 'good', items: rec.data.items.map((i) => ({ ...i })) } : { name: '', quality: 'good', items: [{ foodId: '', qty: '', unit: 'g' }] };
+  const d = rec ? { name: rec.data.name, quality: rec.data.quality || 'good', slot: rec.data.slot || '', items: rec.data.items.map((i) => ({ ...i })) } : { name: '', quality: 'good', slot: '', items: [{ foodId: '', qty: '', unit: 'g' }] };
   const body = h('div', { class: 'stack' });
   const sum = h('p', { class: 'muted num' });
   const upd = () => { const c = calcRows(d.items).t; sum.textContent = `${kc(c.kcal)} kcal · protein ${fmt(c.p)} g`; };
@@ -730,11 +737,12 @@ function recipeSheet(rec) {
     field('Name', h('input', { type: 'text', value: d.name, placeholder: 'e.g. Morning shake', oninput: (e) => { d.name = e.target.value; } }), nid()),
     list('food').length ? rowsEditor(d.items, upd) : h('p', { class: 'empty' }, 'Add ingredients in the Food tab first.'),
     sum, h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Quality'), qualWrap),
+    field('Usually eaten at', h('select', { onchange: (e) => { d.slot = e.target.value; } }, [['', 'Decide by time of day'], ...SLOTS.map((x) => [x, x])].map(([v, l]) => h('option', { value: v, selected: d.slot === v }, l))), nid()),
     h('div', { class: 'row' },
       h('button', { class: 'btn primary grow', onclick: () => {
         const items = d.items.filter((r) => r.foodId && num(r.qty) > 0).map((r) => ({ foodId: r.foodId, qty: num(r.qty), unit: r.unit || 'g' }));
         if (!d.name.trim() || !items.length) return toast('Add a name and at least one ingredient');
-        const data = { name: d.name.trim(), quality: d.quality, items };
+        const data = { name: d.name.trim(), quality: d.quality, items, slot: d.slot || undefined };
         if (rec) { rec.data = data; persist(rec); } else create('recipe', todayS(), data);
         closeSheet(); render();
       } }, 'Save'),
@@ -749,7 +757,7 @@ function renderToday() {
   const root = h('div', { class: 'stack' }, dateNav());
   const needsBackup = !list('settings')[0]?.data.lastBackup && list('meal').length >= 3;
   if (state.memory) root.append(h('div', { class: 'notice' }, 'This browser is blocking storage. Entries last only until you close the page.'));
-  else if (needsBackup) root.append(h('div', { class: 'notice' }, 'No backup saved yet. Make one in Review so a cleared browser cannot take your log.'));
+  else if (needsBackup) root.append(h('div', { class: 'notice row between' }, h('span', {}, 'No backup yet. A cleared browser would erase your log.'), h('button', { class: 'btn small', onclick: () => { (state.fold ||= {}).backup = true; state.tab = 'review'; render(); window.scrollTo(0, 0); } }, 'Back up')));
 
   root.append(h('div', { class: 'card' },
     h('div', { class: 'two' }, meter('Calories', t.kcal, c.kcal, 'kcal'), meter('Protein', t.p, c.protein, 'g')),
@@ -760,7 +768,7 @@ function renderToday() {
     root.append(h('div', { class: 'quick' }, h('span', { class: 'eyebrow' }, 'One tap'),
       h('div', { class: 'chips' }, recs.map((r) => h('button', { class: 'chip', onclick: () => {
         const { t: ct, items } = calcRows(r.data.items);
-        create('meal', date, { name: r.data.name, slot: defaultSlot(), quality: r.data.quality || 'good', kcal: ct.kcal, p: ct.p, c: ct.c, f: ct.f, items, est: false }, ['food']);
+        create('meal', date, { name: r.data.name, slot: r.data.slot || defaultSlot(), quality: r.data.quality || 'good', kcal: ct.kcal, p: ct.p, c: ct.c, f: ct.f, items, est: false }, ['food']);
         render(); toast(`Logged ${r.data.name}`);
       } }, '+ ' + r.data.name)))));
   }
@@ -852,7 +860,7 @@ function renderFood() {
     fc.append(h('p', { class: 'empty' }, 'Weigh your regular items once, then reuse them. Start with common foods and edit the values to match your packs.'),
       h('button', { class: 'btn', onclick: () => { STARTER_FOODS.forEach((f) => create('food', todayS(), { ...f })); render(); toast('Added 10 common foods. Values are approximate.'); } }, 'Add common foods'));
   } else fc.append(h('div', { class: 'list' }, foods.map((f) => h('button', { class: 'item rowbtn', onclick: () => foodSheet(f) },
-    h('div', { class: 'grow' }, h('div', { class: 'name' }, f.data.name), h('div', { class: 'sub num' }, `per 100 ${f.data.unit || 'g'}: ${kc(f.data.kcal)} kcal · P ${fmt(f.data.p)} · C ${fmt(f.data.c)} · F ${fmt(f.data.f)}${f.data.pieceG ? ' · 1 pc = ' + f.data.pieceG + ' g' : ''}`)),
+    h('div', { class: 'grow' }, h('div', { class: 'name' }, f.data.name), h('div', { class: 'sub num' }, `${kc(f.data.kcal)} kcal · ${fmt(f.data.p)} g protein per 100 ${f.data.unit || 'g'}${f.data.pieceG ? ' · ' + f.data.pieceG + ' g each' : ''}`)),
     h('span', { class: 'muted' }, '›')))));
   root.append(fc);
 
@@ -990,13 +998,13 @@ function renderReview() {
   }
   root.insertBefore(calCard, root.children[1]);
 
-  root.append(bodyCard());
+  { const wr = latestDay('weight'); const hm0 = num(c.heightCm) / 100; root.append(foldCard('body', bodyCard(), wr && hm0 > 0.5 ? `${fmt(wr.data.weight)} kg · BMI ${fmt(wr.data.weight / (hm0 * hm0))}` : 'BMI, body fat, measurements')); }
 
   // targets
   const tg = (k, l) => field(l, h('input', { type: 'number', inputmode: 'numeric', min: '0', value: c[k], onchange: (e) => { const r = list('settings')[0]; const v = num(e.target.value); if (v != null && r) { r.data = { ...r.data, [k]: v }; persist(r); toast('Saved'); } } }), nid());
-  root.append(h('div', { class: 'card' }, h('h2', {}, 'Daily targets'), h('p', { class: 'muted small' }, 'Starting values for muscle gain. Change them to what suits you.'),
+  root.append(foldCard('targets', h('div', { class: 'card' }, h('h2', {}, 'Daily targets'), h('p', { class: 'muted small' }, 'Starting values for muscle gain. Change them to what suits you.'),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('kcal', 'Calories')), h('div', { class: 'grow' }, tg('protein', 'Protein g'))),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('steps', 'Steps')), h('div', { class: 'grow' }, tg('gymPerWeek', 'Gym days / week')))));
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('steps', 'Steps')), h('div', { class: 'grow' }, tg('gymPerWeek', 'Gym days / week')))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
 
   // backup
   const pass = h('input', { type: 'password', autocomplete: 'off', placeholder: 'At least 8 characters' });
@@ -1004,9 +1012,8 @@ function renderReview() {
   const out = h('textarea', { class: 'out', readonly: true, hidden: true, 'aria-label': 'Backup text' });
   const lb = list('settings')[0]?.data.lastBackup;
   const file = h('input', { type: 'file', accept: '.txt,.ubk,.json,text/plain' });
-  root.append(h('div', { class: 'card' }, h('h2', {}, 'Backup and restore'),
+  root.append(foldCard('backup', h('div', { class: 'card' }, h('h2', {}, 'Backup and restore'),
     h('p', { class: 'muted small' }, 'Your log lives only in this browser. A backup is encrypted with your passphrase. A lost passphrase cannot be recovered.'),
-    h('p', { class: 'small' }, lb ? `Last backup: ${new Date(lb).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Last backup: never'),
     field('Passphrase', pass, nid()),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn primary grow', onclick: async (ev) => {
@@ -1036,7 +1043,7 @@ function renderReview() {
       } }, 'Restore')),
     field('Backup file to restore', file, nid()), out, msg,
     h('p', { class: 'muted small' }, state.memory ? 'Storage status: blocked by this browser.' : state.persisted ? 'Storage status: kept by the browser.' : 'Storage status: the browser may clear it if space runs low.'),
-    h('p', { class: 'muted small' }, `Universe kit v${KIT_VERSION}`)));
+    h('p', { class: 'muted small' }, `Universe kit v${KIT_VERSION}`)), lb ? `Last backup ${new Date(lb).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'No backup yet'));
   return root;
 }
 
@@ -1106,6 +1113,16 @@ function bodyCard() {
   }).filter(Boolean);
   if (mrows.length) card.append(h('div', { class: 'list', style: 'border-top:1px solid var(--line);padding-top:10px' }, h('span', { class: 'eyebrow', style: 'padding-bottom:6px' }, 'Measurements'), mrows));
   return card;
+}
+
+/* A card whose title row opens and closes it. Moves the card's own h2 into the summary. */
+function foldCard(key, card, sub) {
+  const name = card.querySelector('h2'); const title = name.textContent; name.remove();
+  const d = h('details', { class: 'card fold', open: !!state.fold?.[key] },
+    h('summary', {}, h('span', { class: 'grow' }, h('span', { class: 'name' }, title), sub ? h('span', { class: 'sub' }, sub) : null), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+    h('div', { class: 'stack', style: 'margin-top:10px' }, [...card.childNodes]));
+  d.addEventListener('toggle', () => { (state.fold ||= {})[key] = d.open; });
+  return d;
 }
 
 /* ============ Shell ============ */
