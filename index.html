@@ -180,6 +180,10 @@ button.rowbtn:first-child { border-top: 0; }
 .mini polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mini circle { fill: var(--accent); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.streaks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.strk { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; }
+.strk b { font-size: 22px; line-height: 1.1; color: var(--muted); } .strk span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.strk.on b { color: var(--accent); }
 .chkrow { display: flex; gap: 4px; justify-content: space-between; }
 .chk { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
 .chk i { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; color: #fff; }
@@ -533,7 +537,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183 };
+const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
   'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
@@ -992,6 +996,10 @@ function renderToday() {
   const ckT = checks(date); const SHORT = { meals: 'Meals', protein: 'Protein', gym: 'Gym', physio: 'Physio', steps: 'Steps' };
   root.append(h('div', { class: 'chkrow', role: 'group', 'aria-label': 'Checks for this day' }, Object.keys(SHORT).map((k) => h('span', { class: 'chk' + (ckT[k] ? ' on' : '') }, h('i', { 'aria-hidden': 'true' }, ckT[k] ? '✓' : ''), SHORT[k], h('span', { class: 'sr' }, ckT[k] ? ' met' : ' not met')))));
 
+  const streak = (key) => { let d = todayS(); if (!checks(d)[key]) d = addDays(d, -1); let n = 0; for (let i = 0; i < 400 && checks(d)[key]; i++) { n++; d = addDays(d, -1); } return n; };
+  const sMeals = streak('meals'), sSteps = streak('steps'), sProt = streak('protein');
+  if (sMeals + sSteps + sProt > 0) root.append(h('div', { class: 'streaks' }, [['Logging', sMeals], ['Protein', sProt], ['Steps', sSteps]].map(([l, n]) => h('div', { class: 'strk' + (n ? ' on' : '') }, h('b', { class: 'num' }, n, h('small', { style: 'font-size:12px;font-weight:600' }, n === 1 ? ' day' : ' days')), h('span', {}, `${l} streak`)))));
+
   const recs = list('recipe');
   if (recs.length) {
     root.append(h('div', { class: 'quick' }, h('span', { class: 'eyebrow' }, 'One tap'),
@@ -1025,9 +1033,18 @@ function renderToday() {
   const stepsIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', placeholder: '0', value: dr?.data.steps ?? '', onchange: (e) => { setDay(date, { steps: num(e.target.value) || 0 }); render(); } });
   const stepsNow = dr?.data.steps || 0;
   const lw = latestDay('weight'); const dAgo = lw ? Math.round((new Date(todayS() + 'T00:00:00') - new Date(lw.date + 'T00:00:00')) / 864e5) : null;
-  const weighRow = (dAgo == null || dAgo >= 7)
-    ? h('div', { class: 'notice row between' }, h('span', {}, lw ? `Weekly weigh-in: last ${fmt(lw.data.weight)} kg, ${dAgo} days ago.` : 'No weight logged yet.'), h('button', { class: 'btn small', onclick: bodySheet }, 'Log weight'))
-    : h('p', { class: 'muted small num' }, `Weight ${fmt(lw.data.weight)} kg · logged ${dayLabel(lw.date)}. Update it on the Body tab.`);
+  const wtIn = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: lw ? fmt(lw.data.weight) : 'kg', value: dr?.data.weight ?? '', 'aria-label': 'Body weight in kg', onchange: (e) => { const v = num(e.target.value); setDay(date, { weight: v > 0 ? v : undefined }); render(); } });
+  const weighRow = h('div', { class: 'stack', style: 'gap:6px' },
+    h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Weight, kg (optional)'), lw ? h('span', { class: 'muted small num' }, `last ${fmt(lw.data.weight)} · ${dAgo === 0 ? 'today' : dAgo + ' d ago'}`) : null),
+    wtIn,
+    dAgo != null && dAgo >= 7 ? h('p', { class: 'small', style: 'color:var(--ok)' }, `It has been ${dAgo} days since your last weigh-in.`) : null);
+  const wml = dr?.data.water || 0; const wT = c.water || 3000;
+  root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Water'), h('span', { class: 'muted small num' }, `${(wml / 1000).toFixed(2).replace(/\.?0+$/, '')} of ${(wT / 1000).toFixed(1).replace(/\.0$/, '')} L`)),
+    h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (wml / wT) * 100)}%` })),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn grow', onclick: () => { setDay(date, { water: wml + 250 }); render(); } }, '+ Glass 250'),
+      h('button', { class: 'btn grow', onclick: () => { setDay(date, { water: wml + 500 }); render(); } }, '+ Bottle 500'),
+      h('button', { class: 'btn icon', 'aria-label': 'Undo last glass', disabled: wml <= 0, onclick: () => { setDay(date, { water: Math.max(0, wml - 250) }); render(); } }, '−'))));
   root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Movement'), h('span', { class: 'muted small num' }, `${stepsNow ? Math.round(Math.min(100, (stepsNow / c.steps) * 100)) : 0}% of ${kc(c.steps)} steps`)),
     field('Steps today', stepsIn, nid()),
     h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (stepsNow / c.steps) * 100)}%` })),
@@ -1251,7 +1268,8 @@ function renderReview() {
   const tg = (k, l) => field(l, h('input', { type: 'number', inputmode: 'numeric', min: '0', value: c[k], onchange: (e) => { const r = list('settings')[0]; const v = num(e.target.value); if (v != null && r) { r.data = { ...r.data, [k]: v }; persist(r); toast('Saved'); } } }), nid());
   root.append(foldCard('targets', h('div', { class: 'card' }, h('h2', {}, 'Daily targets'), h('p', { class: 'muted small' }, 'Starting values for muscle gain. Change them to what suits you.'),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('kcal', 'Calories')), h('div', { class: 'grow' }, tg('protein', 'Protein g'))),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('steps', 'Steps')), h('div', { class: 'grow' }, tg('gymPerWeek', 'Gym days / week')))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('steps', 'Steps')), h('div', { class: 'grow' }, tg('gymPerWeek', 'Gym days / week'))),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('water', 'Water ml')), h('div', { class: 'grow' }))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
 
   // backup
   const pass = h('input', { type: 'password', autocomplete: 'off', placeholder: 'At least 8 characters' });
