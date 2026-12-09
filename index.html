@@ -191,6 +191,9 @@ button.rowbtn:first-child { border-top: 0; }
 .mline .mp { color: var(--accent); } .mline .mc { color: var(--ok); } .mline .mf { color: var(--junk); }
 .kcalcol { display: flex; flex-direction: column; align-items: flex-end; min-width: 44px; }
 .kcalcol b { font-size: 16px; line-height: 1.1; } .kcalcol span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.sleepbig { display: flex; flex-direction: column; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.sleepbig b { font-size: 26px; line-height: 1.15; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .chkrow { display: flex; gap: 4px; justify-content: space-between; }
 .chk { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
 .chk i { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; color: #fff; }
@@ -544,7 +547,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000 };
+const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
   'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
@@ -1045,6 +1048,25 @@ function renderToday() {
     h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Weight, kg (optional)'), lw ? h('span', { class: 'muted small num' }, `last ${fmt(lw.data.weight)} · ${dAgo === 0 ? 'today' : dAgo + ' d ago'}`) : null),
     wtIn,
     dAgo != null && dAgo >= 7 ? h('p', { class: 'small', style: 'color:var(--ok)' }, `It has been ${dAgo} days since your last weigh-in.`) : null);
+  const sRec = list('settings')[0]; const setCfgKey = (patch) => { if (sRec) { sRec.data = { ...sRec.data, ...patch }; persist(sRec); } };
+  const tm = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const sleepHrs = c.sleepH || 7;
+  let bedAt = sRec?.data.bedAt ? new Date(sRec.data.bedAt) : null; if (bedAt && Date.now() - bedAt.getTime() > 16 * 36e5) bedAt = null;
+  const wakeAt = bedAt ? new Date(bedAt.getTime() + sleepHrs * 36e5) : null;
+  const alarmHref = (d) => `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${d.getHours()};i.android.intent.extra.alarm.MINUTES=${d.getMinutes()};S.android.intent.extra.alarm.MESSAGE=Wake up;B.android.intent.extra.alarm.SKIP_UI=true;end`;
+  const lastSleep = list('day').filter((d) => d.data.sleepH > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const sleepCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep'), h('span', { class: 'muted small num' }, `${sleepHrs} h target`)),
+    wakeAt ? h('div', { class: 'stack', style: 'gap:8px' },
+      h('div', { class: 'sleepbig' }, h('span', { class: 'wl' }, `In bed since ${tm(bedAt)}`), h('b', { class: 'num' }, `Wake at ${tm(wakeAt)}`)),
+      h('div', { class: 'row' },
+        h('a', { class: 'btn primary grow', href: alarmHref(wakeAt) }, 'Set alarm'),
+        h('button', { class: 'btn grow', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setDay(date, { sleepH: hrs }); setCfgKey({ bedAt: null }); toast(`Slept about ${hrs} h`); render(); } }, "I'm up"),
+        h('button', { class: 'btn icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')),
+      h('p', { class: 'muted small' }, 'Set alarm opens your Clock app with this time filled in. If it does not, set it by hand.'))
+    : h('div', { class: 'stack', style: 'gap:8px' },
+      h('button', { class: 'btn primary', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Going to bed now'),
+      h('p', { class: 'muted small' }, lastSleep ? `Last sleep logged: ${fmt(lastSleep.data.sleepH)} h (${dayLabel(lastSleep.date)}). Tap when you lie down and the wake time is worked out for you.` : 'Tap when you lie down. The wake time is worked out from your sleep target.')));
+  root.append(sleepCard);
   const wml = dr?.data.water || 0; const wT = c.water || 3000;
   root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Water'), h('span', { class: 'muted small num' }, `${(wml / 1000).toFixed(2).replace(/\.?0+$/, '')} of ${(wT / 1000).toFixed(1).replace(/\.0$/, '')} L`)),
     h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (wml / wT) * 100)}%` })),
@@ -1290,7 +1312,7 @@ function renderReview() {
   root.append(foldCard('targets', h('div', { class: 'card' }, h('h2', {}, 'Daily targets'), h('p', { class: 'muted small' }, 'Starting values for muscle gain. Change them to what suits you.'),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('kcal', 'Calories')), h('div', { class: 'grow' }, tg('protein', 'Protein g'))),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('steps', 'Steps')), h('div', { class: 'grow' }, tg('gymPerWeek', 'Gym days / week'))),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('water', 'Water ml')), h('div', { class: 'grow' }))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('water', 'Water ml')), h('div', { class: 'grow' }, tg('sleepH', 'Sleep hours')))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
 
   // backup
   const pass = h('input', { type: 'password', autocomplete: 'off', placeholder: 'At least 8 characters' });
