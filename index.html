@@ -184,6 +184,13 @@ button.rowbtn:first-child { border-top: 0; }
 .strk { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; }
 .strk b { font-size: 22px; line-height: 1.1; color: var(--muted); } .strk span { font-size: 11px; color: var(--muted); font-weight: 600; }
 .strk.on b { color: var(--accent); }
+.btn.small { white-space: nowrap; }
+.count { margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--bg); border-radius: 99px; padding: 2px 8px; vertical-align: middle; }
+.mline { display: inline-flex; gap: 8px; }
+.mline i { font-style: normal; font-weight: 600; }
+.mline .mp { color: var(--accent); } .mline .mc { color: var(--ok); } .mline .mf { color: var(--junk); }
+.kcalcol { display: flex; flex-direction: column; align-items: flex-end; min-width: 44px; }
+.kcalcol b { font-size: 17px; line-height: 1.1; } .kcalcol span { font-size: 11px; color: var(--muted); font-weight: 600; }
 .chkrow { display: flex; gap: 4px; justify-content: space-between; }
 .chk { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
 .chk i { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; color: #fff; }
@@ -1107,23 +1114,37 @@ function renderGym() {
 function renderFood() {
   const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Food library')));
   const foods = list('food').slice().sort((a, b) => a.data.name.localeCompare(b.data.name));
-  const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients'), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => catalogSheet() }, 'Search'), h('button', { class: 'btn small', onclick: () => importSheet() }, 'Paste'), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New'))));
+  const rs = list('recipe').slice().sort((a, b) => a.data.name.localeCompare(b.data.name));
+  const macroLine = (p, c, f) => h('span', { class: 'mline num' }, h('i', { class: 'mp' }, `P ${fmt(p)}`), h('i', { class: 'mc' }, `C ${fmt(c)}`), h('i', { class: 'mf' }, `F ${fmt(f)}`));
+
+  // saved meals first: the thing you reuse most
+  const rc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Saved meals', (rs.length ? h('span', { class: 'count' }, rs.length) : null)), h('button', { class: 'btn small primary', disabled: !foods.length, onclick: () => recipeSheet() }, '+ New')));
+  if (rs.length) rc.append(h('div', { class: 'list' }, rs.map((r) => { const c = calcRows(r.data.items).t; return h('button', { class: 'item rowbtn', onclick: () => recipeSheet(r) },
+    h('div', { class: 'grow' }, h('div', { class: 'name' }, r.data.name), h('div', { class: 'sub' }, macroLine(c.p, c.c, c.f), h('span', { class: 'num' }, ` · ${r.data.items.length} items`))),
+    h('div', { class: 'kcalcol' }, h('b', { class: 'num' }, kc(c.kcal)), h('span', {}, 'kcal')),
+    h('span', { class: 'muted' }, '›')); })));
+  else rc.append(h('p', { class: 'empty' }, foods.length ? 'Meals you repeat with fixed portions, like a morning shake, log in one tap on Today. Tap + New to make one.' : 'Add a few ingredients first, then combine them into saved meals.'));
+  root.append(rc);
+
+  const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients', (foods.length ? h('span', { class: 'count' }, foods.length) : null)), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New')),
+    h('div', { class: 'row' }, h('button', { class: 'btn small grow', onclick: () => catalogSheet() }, 'Search common foods'), h('button', { class: 'btn small grow', onclick: () => importSheet() }, 'Paste a list')));
   if (!foods.length) {
     fc.append(h('p', { class: 'empty' }, 'Weigh your regular items once, then reuse them. Start with common foods and edit the values to match your packs.'),
       h('button', { class: 'btn primary', onclick: () => catalogSheet() }, 'Search common foods'), h('button', { class: 'btn', onclick: () => { STARTER_FOODS.forEach((f) => create('food', todayS(), { ...f })); render(); toast('Added 10 common foods. Values are approximate.'); } }, 'Add 10 basics'));
-  } else fc.append(h('div', { class: 'list' }, foods.map((f) => h('button', { class: 'item rowbtn', onclick: () => foodSheet(f) },
-    h('div', { class: 'grow' }, h('div', { class: 'name' }, f.data.name), h('div', { class: 'sub num' }, `${kc(f.data.kcal)} kcal · ${fmt(f.data.p)} g protein per 100 ${f.data.unit || 'g'}${f.data.pieceG ? ' · ' + f.data.pieceG + ' g each' : ''}`)),
-    h('span', { class: 'muted' }, '›')))));
+  } else {
+    const q = h('input', { type: 'search', placeholder: `Filter ${foods.length} ingredients`, 'aria-label': 'Filter ingredients' });
+    const lst = h('div', { class: 'list' });
+    const draw = () => {
+      const t = q.value.trim().toLowerCase(); const items = foods.filter((f) => !t || f.data.name.toLowerCase().includes(t));
+      lst.replaceChildren(...(items.length ? items.map((f) => h('button', { class: 'item rowbtn', onclick: () => foodSheet(f) },
+        h('div', { class: 'grow' }, h('div', { class: 'name' }, f.data.name), h('div', { class: 'sub' }, macroLine(f.data.p, f.data.c, f.data.f), h('span', { class: 'num' }, ` per 100 ${f.data.unit || 'g'}${f.data.pieceG ? ' · ' + f.data.pieceG + ' g each' : ''}`))),
+        h('div', { class: 'kcalcol' }, h('b', { class: 'num' }, kc(f.data.kcal)), h('span', {}, 'kcal')),
+        h('span', { class: 'muted' }, '›'))) : [h('p', { class: 'empty' }, 'No match. Use Search to add it from common foods.')]));
+    };
+    q.addEventListener('input', draw); draw();
+    fc.append(foods.length > 6 ? q : null, lst);
+  }
   root.append(fc);
-
-  const rc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Saved meals'), h('button', { class: 'btn small primary', disabled: !foods.length, onclick: () => recipeSheet() }, '+ New')),
-    h('p', { class: 'muted small' }, 'Meals you repeat with the same portions, like your morning shake. They log in one tap on Today.'));
-  const rs = list('recipe');
-  if (rs.length) rc.append(h('div', { class: 'list' }, rs.map((r) => { const c = calcRows(r.data.items).t; return h('button', { class: 'item rowbtn', onclick: () => recipeSheet(r) },
-    h('div', { class: 'grow' }, h('div', { class: 'name' }, r.data.name), h('div', { class: 'sub num' }, `${kc(c.kcal)} kcal · P ${fmt(c.p)} g · ${r.data.items.length} items`)),
-    h('span', { class: 'pill ' + (r.data.quality || 'good') }, QUAL[r.data.quality] || 'Good')); })));
-  else if (foods.length) rc.append(h('p', { class: 'empty' }, 'None yet.'));
-  root.append(rc);
   return root;
 }
 
