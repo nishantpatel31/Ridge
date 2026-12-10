@@ -1051,6 +1051,18 @@ function renderToday() {
       } }, '+ ' + r.data.name)))));
   }
 
+  const pLeft = c.protein - t.p;
+  if (ms.length && pLeft >= 10) {
+    const kLeft = c.kcal - t.kcal;
+    const cands = list('recipe').map((r) => ({ r, ct: calcRows(r.data.items).t })).filter((x) => x.ct.p >= 8 && x.ct.kcal <= Math.max(200, kLeft + 150)).sort((a, b) => Math.abs(a.ct.p - pLeft) - Math.abs(b.ct.p - pLeft)).slice(0, 3);
+    const dense = list('food').filter((f) => f.data.p >= 15 && (f.data.p * 4) / Math.max(1, f.data.kcal) >= 0.3).sort((a, b) => (b.data.p / b.data.kcal) - (a.data.p / a.data.kcal)).map((f) => ({ f, g: Math.round(pLeft / (f.data.p / 100) / 5) * 5 })).filter((x) => x.g > 0 && x.g <= 300).slice(0, 2);
+    if (cands.length || dense.length) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Protein gap'), h('span', { class: 'pill ok' }, `${fmt(pLeft)} g to go`)),
+      cands.length ? h('div', { class: 'chips' }, cands.map(({ r, ct }) => h('button', { class: 'chip', onclick: () => {
+        const { t: ct2, items } = calcRows(r.data.items);
+        create('meal', date, { name: r.data.name, slot: r.data.slot || defaultSlot(), quality: r.data.quality || 'good', kcal: ct2.kcal, p: ct2.p, c: ct2.c, f: ct2.f, items, est: false }, ['food']); render(); toast(`Logged ${r.data.name}`);
+      } }, `+ ${r.data.name} · ${fmt(ct.p)} g`))) : null,
+      dense.length ? h('p', { class: 'muted small', style: 'margin:0' }, 'Or about ' + dense.map(({ f, g }) => `${g} ${f.data.unit === 'ml' ? 'ml' : 'g'} ${f.data.name.toLowerCase()}`).join(' or ') + '.') : null));
+  }
   const mealsCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Meals'), ms.length ? h('span', { class: 'muted small num' }, `${ms.length} logged`) : null));
   const yday = mealsOn(addDays(date, -1));
   if (!ms.length && yday.length) mealsCard.append(h('button', { class: 'btn', onclick: () => { yday.forEach((m) => create('meal', date, { ...m.data }, ['food'])); render(); toast('Copied from yesterday'); } }, `↻ Copy yesterday (${yday.length} meal${yday.length > 1 ? 's' : ''})`));
@@ -1236,6 +1248,19 @@ function renderFood() {
     h('span', { class: 'muted' }, '›')); })));
   else rc.append(h('p', { class: 'empty' }, foods.length ? 'Meals you repeat with fixed portions, like a morning shake, log in one tap on Today. Tap + New to make one.' : 'Add a few ingredients first, then combine them into saved meals.'));
   root.append(rc);
+  if (rs.length) {
+    const fmap = foodMap(); const need = {};
+    for (const r of rs) { const n = r.data.perWeek || 0; if (!n) continue; for (const it of calcRows(r.data.items).items) { const fd = Object.values(fmap).find((x) => x.data.name === it.name); (need[it.name] ||= { amt: 0, unit: fd?.data.unit === 'ml' ? 'ml' : 'g', piece: fd?.data.pieceG }).amt += it.g * n; } }
+    const show = (x) => { const big = x.amt >= 1000; const v = big ? (x.amt / 1000).toFixed(1).replace(/\.0$/, '') : String(Math.round(x.amt)); return `${v} ${x.unit === 'ml' ? (big ? 'L' : 'ml') : (big ? 'kg' : 'g')}`; };
+    const needRows = Object.entries(need).sort((a, b) => b[1].amt - a[1].amt);
+    root.append(h('div', { class: 'card' }, h('h2', {}, 'Weekly prep'),
+      h('p', { class: 'muted small', style: 'margin:0' }, 'Set how many times a week you have each saved meal. The totals below are what to weigh out and buy.'),
+      h('div', { class: 'list' }, rs.map((r) => h('div', { class: 'item' }, h('div', { class: 'grow name' }, r.data.name),
+        h('button', { class: 'btn small icon', 'aria-label': 'One less per week for ' + r.data.name, disabled: !(r.data.perWeek > 0), onclick: () => { r.data.perWeek = Math.max(0, (r.data.perWeek || 0) - 1); persist(r); render(); } }, '−'),
+        h('b', { class: 'num', style: 'min-width:48px;text-align:center' }, `${r.data.perWeek || 0}×`),
+        h('button', { class: 'btn small icon', 'aria-label': 'One more per week for ' + r.data.name, onclick: () => { r.data.perWeek = Math.min(21, (r.data.perWeek || 0) + 1); persist(r); render(); } }, '+')))),
+      needRows.length ? h('div', { class: 'prep' }, h('span', { class: 'lbl' }, 'Total for the week'), needRows.map(([name, x]) => h('div', { class: 'item' }, h('div', { class: 'grow name' }, name), h('span', { class: 'num' }, show(x)), x.piece ? h('span', { class: 'muted small num' }, `≈ ${Math.round(x.amt / x.piece)} pcs`) : null))) : null));
+  }
 
   const fc = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Ingredients', (foods.length ? h('span', { class: 'count' }, foods.length) : null)), h('button', { class: 'btn small primary', onclick: () => foodSheet() }, '+ New')),
     h('div', { class: 'row' }, h('button', { class: 'btn small grow', onclick: () => catalogSheet() }, 'Search common foods'), h('button', { class: 'btn small grow', onclick: () => importSheet() }, 'Paste a list')));
