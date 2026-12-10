@@ -201,6 +201,13 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .ttile .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .ttile .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .ttile .row { gap: 6px; }
+.restbar { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; align-items: center; gap: 8px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 8px 10px 8px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.restbar[hidden] { display: none; }
+.restbar .rlabel { font-size: 18px; font-weight: 700; }
+.restbar .bar { height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--bg) 25%, transparent); overflow: hidden; margin-top: 4px; }
+.restbar .bar i { display: block; height: 100%; background: var(--accent); }
+.restbar .btn { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 35%, transparent); }
+.chip.sm.on { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -1100,6 +1107,44 @@ function renderToday() {
   return root;
 }
 
+function exSessions(name, upTo) {
+  return list('workout').filter((w) => w.date <= upTo).sort((a, b) => a.date.localeCompare(b.date)).map((w) => {
+    const ex = w.data.exercises.find((e) => e.name === name && e.sets.some((s) => s.reps > 0)); if (!ex) return null;
+    const sets = ex.sets.filter((s) => s.reps > 0); const top = topSet(sets); return { date: w.date, top, vol: sets.reduce((a, x) => a + x.reps * (x.kg || 1), 0) };
+  }).filter(Boolean);
+}
+const REST = { end: 0, el: null, label: null, fill: null, timer: null, doneAt: 0 };
+const restSec = () => { try { return Number(localStorage.getItem('restSec')) || 90; } catch { return 90; } };
+function beep() { try { const A = new (window.AudioContext || window.webkitAudioContext)(); const o = A.createOscillator(), g = A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.2, A.currentTime); o.start(); o.stop(A.currentTime + 0.3); } catch { /* sound not allowed */ } }
+function restEnsure() {
+  if (REST.el) return;
+  REST.label = h('span', { class: 'rlabel num' }); REST.fill = h('i');
+  REST.el = h('div', { class: 'restbar', role: 'timer', 'aria-live': 'off' },
+    h('div', { class: 'grow' }, h('div', { class: 'row between' }, h('b', {}, 'Rest'), REST.label), h('div', { class: 'bar' }, REST.fill)),
+    h('button', { class: 'btn small', onclick: () => { REST.end += 15000; REST.total += 15000; } }, '+15'),
+    h('button', { class: 'btn small', onclick: () => { REST.end = 0; restTick(); } }, 'Skip'));
+  document.body.append(REST.el);
+  REST.timer = setInterval(restTick, 250);
+}
+function restTick() {
+  if (!REST.el) return;
+  const now = Date.now(); const onGym = state.tab === 'gym';
+  if (REST.end && now >= REST.end) { REST.end = 0; REST.doneAt = now; try { navigator.vibrate?.([250, 120, 250]); } catch { /* none */ } beep(); }
+  const left = Math.max(0, Math.ceil((REST.end - now) / 1000)); const showDone = REST.doneAt && now - REST.doneAt < 4000;
+  REST.el.hidden = !onGym || (!REST.end && !showDone);
+  REST.label.textContent = REST.end ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go!';
+  REST.fill.style.width = REST.end ? `${Math.max(0, Math.min(100, ((REST.total - (REST.end - now)) / REST.total) * 100))}%` : '100%';
+}
+function startRest(sec) { restEnsure(); REST.total = (sec || restSec()) * 1000; REST.end = Date.now() + REST.total; REST.doneAt = 0; restTick(); }
+function spark(vals) {
+  const NSV = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(NSV, 'svg'); svg.setAttribute('viewBox', '0 0 100 28'); svg.setAttribute('class', 'mini'); svg.setAttribute('aria-hidden', 'true');
+  const mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
+  const xy = vals.map((v, i) => [vals.length > 1 ? 3 + (94 * i) / (vals.length - 1) : 50, 24 - ((v - mn) / rg) * 20]);
+  const pl = document.createElementNS(NSV, 'polyline'); pl.setAttribute('points', xy.map((p) => p.join(',')).join(' ')); svg.append(pl);
+  const dot = document.createElementNS(NSV, 'circle'); dot.setAttribute('cx', xy[xy.length - 1][0]); dot.setAttribute('cy', xy[xy.length - 1][1]); dot.setAttribute('r', 3); svg.append(dot);
+  return svg;
+}
+
 function renderGym() {
   const date = state.date; const w = workoutOn(date);
   const root = h('div', { class: 'stack' }, dateNav());
@@ -1117,17 +1162,22 @@ function renderGym() {
       const last = lastSession(ex.name, date);
       let hint = 'First time logged. Set your starting point.';
       if (last) { const top = topSet(last.sets); hint = `Last time (${dayLabel(last.date)}): ${last.sets.map((s) => s.reps).join(', ')} reps${top.kg ? ' at ' + top.kg + ' kg' : ''}. Aim for ${top.reps + 1} reps.`; }
+      const hist = exSessions(ex.name, addDays(date, -1)); let plateau = false;
+      if (hist.length >= 3) { const l3 = hist.slice(-3); plateau = l3.every((x) => x.top.reps <= l3[0].top.reps && (x.top.kg || 0) <= (l3[0].top.kg || 0)); }
       const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg (0 = bodyweight)'), h('span', {}));
       ex.sets.forEach((s, i) => {
         const ls = last?.sets[i] || last?.sets[last.sets.length - 1];
         grid.append(h('span', { class: 'n' }, i + 1),
-          h('input', { type: 'number', inputmode: 'numeric', min: '0', 'aria-label': `${ex.name} set ${i + 1} reps`, placeholder: ls ? String(ls.reps) : 'reps', value: s.reps ?? '', onchange: (e) => { s.reps = num(e.target.value); persist(w); } }),
+          h('input', { type: 'number', inputmode: 'numeric', min: '0', 'aria-label': `${ex.name} set ${i + 1} reps`, placeholder: ls ? String(ls.reps) : 'reps', value: s.reps ?? '', onchange: (e) => { s.reps = num(e.target.value); persist(w); if (s.reps > 0) startRest(); } }),
           h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', 'aria-label': `${ex.name} set ${i + 1} kg`, placeholder: ls?.kg != null ? String(ls.kg) : 'kg', value: s.kg ?? '', onchange: (e) => { s.kg = num(e.target.value); persist(w); } }),
           h('button', { class: 'btn small icon ghost', 'aria-label': `Remove set ${i + 1}`, onclick: () => { ex.sets.splice(i, 1); persist(w); render(); } }, '✕'));
       });
       root.append(h('div', { class: 'card' },
         h('div', { class: 'row between' }, h('h3', {}, ex.name), h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove')),
-        h('p', { class: 'muted small' }, hint), grid,
+        h('p', { class: 'muted small' }, hint),
+        plateau ? h('div', { class: 'notice' }, 'No progress in 3 sessions. Try one more rep, a little more weight, or slower reps.') : null,
+        hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Top set over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => x.top.reps + (x.top.kg || 0) / 100)))) : null,
+        grid,
         h('button', { class: 'btn small', onclick: () => { ex.sets.push({ reps: null, kg: null }); persist(w); render(); } }, '+ Add set')));
     }
     const addIn = h('input', { type: 'text', list: 'exlist', placeholder: 'Add another exercise' });
@@ -1135,7 +1185,16 @@ function renderGym() {
       const n = addIn.value.trim(); if (!n) return;
       w.data.exercises.push({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] }); persist(w); render();
     } }, 'Add'))));
+    const rs = restSec();
+    root.append(h('div', { class: 'card' }, h('h2', {}, 'Rest and body'),
+      h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer after each set'), h('div', { class: 'row', style: 'gap:6px' }, [60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n >= 120 ? `${n / 60}m` : `${n}s`)))),
+      h('span', { class: 'wl' }, 'How did your knees and feet feel?'),
+      h('div', { class: 'row' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l)))));
   }
+  const past = list('workout').filter((x) => gymDone(x)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  if (past.length) root.append(h('div', { class: 'card' }, h('h2', {}, 'Recent sessions'),
+    h('div', { class: 'list' }, past.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(x.date)), h('div', { class: 'sub' }, (() => { const n = x.data.exercises.filter((e) => e.sets.some((q) => q.reps > 0)).length; return `${n} exercise${n === 1 ? '' : 's'}`; })())),
+      x.data.feel ? h('span', { class: 'pill ' + (x.data.feel === 'good' ? 'good' : x.data.feel === 'tight' ? 'ok' : 'junk') }, { good: 'Fine', tight: 'Tight', pain: 'Pain' }[x.data.feel]) : h('span', { class: 'muted small' }, 'no note'))))));
 
   const planCard = h('div', { class: 'card' }, h('h2', {}, 'Plan'), h('p', { class: 'muted small' }, 'Your usual exercises. Starting a workout copies this list. Change it whenever you move to a day-wise split.'));
   const pl = list('exercise');
@@ -1569,6 +1628,7 @@ function render() {
   const view = { today: renderToday, gym: renderGym, food: renderFood, body: renderBody, review: renderReview }[state.tab]();
   app.replaceChildren(view);
   wake(wantWake());
+  restTick();
   const tabs = document.getElementById('tabs');
   tabs.replaceChildren(h('div', { class: 'in' }, TABS.map(([k, l, ic]) => h('button', { class: 'tab', 'aria-current': state.tab === k ? 'page' : null, onclick: () => { state.tab = k; render(); window.scrollTo(0, 0); } }, svgIcon(ic), l))));
 }
