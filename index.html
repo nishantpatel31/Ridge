@@ -208,6 +208,12 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .restbar .bar i { display: block; height: 100%; background: var(--accent); }
 .restbar .btn { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 35%, transparent); }
 .chip.sm.on { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
+.sleepbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.sb { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sbv { font-size: 11px; color: var(--muted); min-height: 14px; font-weight: 600; }
+.sbar { width: 100%; height: 64px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
+.sbar i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: transparent; }
+.sbar i.ok { background: var(--good); } .sbar i.low { background: var(--ok); }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -562,7 +568,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7 };
+const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
   'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
@@ -997,6 +1003,14 @@ function recipeSheet(rec) {
 }
 
 /* ============ Tabs ============ */
+function sleepAdvice(hrs, c) {
+  const T = c.sleepGymH || 6;
+  if (!(hrs > 0)) return null;
+  if (hrs >= T) return { k: 'good', head: 'Train as planned', body: `You slept ${fmt(hrs)} h. That is enough for your usual session.` };
+  if (hrs >= T - 1.5) return { k: 'ok', head: 'Go, but keep it lighter', body: `You slept ${fmt(hrs)} h. Do your main lifts, trim the sets, and skip extra volume today.` };
+  return { k: 'junk', head: 'Short night', body: `You slept ${fmt(hrs)} h. A walk and your physio may serve you better today. Your call.` };
+}
+
 function renderToday() {
   const date = state.date; const c = cfg(); const ms = mealsOn(date); const t = sumMeals(ms); const dr = dayRec(date);
   const root = h('div', { class: 'stack' }, dateNav());
@@ -1102,7 +1116,7 @@ function renderToday() {
     sleepTile,
     tile('Weight', lw ? `${fmt(lw.data.weight)} kg` : '–', lw ? (dAgo === 0 ? 'logged today' : `${dAgo} days ago`) : 'not logged', null, h('button', { class: 'btn small', onclick: () => numSheet('Weight today', 'Weight, kg', dr?.data.weight, 'weight', 'any') }, dAgo === 0 ? 'Edit' : 'Log weight')),
     tile('Physio', dr?.data.physio ? 'Done' : 'Not yet', 'today', null, h('button', { class: 'btn small' + (dr?.data.physio ? '' : ' primary'), 'aria-pressed': String(!!dr?.data.physio), onclick: () => { setDay(date, { physio: !dr?.data.physio }); render(); } }, dr?.data.physio ? 'Undo' : 'Mark done')),
-    tile('Gym', gymDone(gm) ? `${gm.data.exercises.length} exercises` : 'Not yet', gymDone(gm) ? 'logged today' : `${c.gymPerWeek} days a week`, null, h('button', { class: 'btn small', onclick: () => { state.tab = 'gym'; render(); } }, 'Open gym'))));
+    tile('Gym', gymDone(gm) ? `${gm.data.exercises.length} exercises` : 'Not yet', gymDone(gm) ? 'logged today' : (sleepAdvice(dr?.data.sleepH, c)?.head || `${c.gymPerWeek} days a week`), null, h('button', { class: 'btn small', onclick: () => { state.tab = 'gym'; render(); } }, 'Open gym'))));
   root.append(h('button', { class: 'fab', 'aria-label': 'Add meal', onclick: () => mealSheet(date) }, '+ Meal'));
   return root;
 }
@@ -1148,6 +1162,7 @@ function spark(vals) {
 function renderGym() {
   const date = state.date; const w = workoutOn(date);
   const root = h('div', { class: 'stack' }, dateNav());
+  { const adv = sleepAdvice(dayRec(date)?.data.sleepH, cfg()); if (adv) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep check'), h('span', { class: 'pill ' + adv.k }, adv.head)), h('p', { class: 'muted small', style: 'margin:0' }, adv.body))); }
   const dl = h('datalist', { id: 'exlist' }, [...new Set([...planNames(), ...STARTER_EX])].map((n) => h('option', { value: n })));
   root.append(dl);
   if (!w) {
@@ -1288,6 +1303,16 @@ function renderReview() {
     qn ? h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Meal quality'), h('span', { class: 'muted small num' }, `${Math.round((cnt.junk / qn) * 100)}% junk`)), qbar,
       h('div', { class: 'qleg small' }, h('span', { class: 'good' }, `${cnt.good} good`), h('span', { class: 'ok' }, `${cnt.ok} okay`), h('span', { class: 'junk' }, `${cnt.junk} junk`))) : null));
 
+  { // sleep and gym
+    const T = c.sleepGymH || 6; const rows = days.map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
+    const rows30 = Array.from({ length: 30 }, (_, i) => addDays(t0, i - 29)).map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
+    const long = rows30.filter((r) => r.h >= T), short = rows30.filter((r) => r.h > 0 && r.h < T);
+    const pcT = (a) => `${a.filter((r) => r.g).length} of ${a.length}`;
+    root.append(h('div', { class: 'card' }, h('h2', {}, 'Sleep and gym'),
+      h('div', { class: 'sleepbars', role: 'img', 'aria-label': 'Hours slept each of the last 7 days' }, rows.map((r) => h('div', { class: 'sb' }, h('span', { class: 'sbv num' }, r.h ? fmt(r.h) : ''), h('div', { class: 'sbar' }, h('i', { class: r.h ? (r.h >= T ? 'ok' : 'low') : '', style: `height:${r.h ? Math.min(100, (r.h / 9) * 100) : 0}%` })), h('span', { class: 'wd' }, new Date(r.d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'narrow' })), h('span', { class: 'wdot' + (r.g ? ' on' : ''), 'aria-hidden': 'true' })))),
+      h('p', { class: 'muted small', style: 'margin:0' }, `Green bars are nights of ${fmt(T)} h or more. A dot under a day means you trained that morning.`),
+      long.length + short.length >= 3 ? h('div', { class: 'notice' }, `Last 30 days: after ${fmt(T)} h+ nights you trained ${pcT(long)} mornings. After shorter nights: ${pcT(short)}.`) : h('p', { class: 'empty' }, 'Log a few more nights to see how sleep affects your gym days.')));
+  }
   // exercise progress
   const names = [...new Set(list('workout').flatMap((w) => w.data.exercises.map((e) => e.name)))];
   const prog = names.map((n) => {
@@ -1390,7 +1415,8 @@ function renderReview() {
   root.append(foldCard('targets', h('div', { class: 'card' }, h('h2', {}, 'Daily targets'), h('p', { class: 'muted small' }, 'Starting values for muscle gain. Change them to what suits you.'),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('kcal', 'Calories')), h('div', { class: 'grow' }, tg('protein', 'Protein g'))),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('steps', 'Steps')), h('div', { class: 'grow' }, tg('gymPerWeek', 'Gym days / week'))),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('water', 'Water ml')), h('div', { class: 'grow' }, tg('sleepH', 'Sleep hours')))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('water', 'Water ml')), h('div', { class: 'grow' }, tg('sleepH', 'Sleep hours'))),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('sleepGymH', 'Train as planned from (h sleep)')), h('div', { class: 'grow' }))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
 
   // backup
   const pass = h('input', { type: 'password', autocomplete: 'off', placeholder: 'At least 8 characters' });
