@@ -1052,20 +1052,28 @@ function renderToday() {
   const tm = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   const sleepHrs = c.sleepH || 7;
   let bedAt = sRec?.data.bedAt ? new Date(sRec.data.bedAt) : null; if (bedAt && Date.now() - bedAt.getTime() > 16 * 36e5) bedAt = null;
-  const wakeAt = bedAt ? new Date(bedAt.getTime() + sleepHrs * 36e5) : null;
-  const alarmHref = (d) => `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${d.getHours()};i.android.intent.extra.alarm.MINUTES=${d.getMinutes()};S.android.intent.extra.alarm.MESSAGE=Wake up;B.android.intent.extra.alarm.SKIP_UI=true;end`;
   const lastSleep = list('day').filter((d) => d.data.sleepH > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const saveSleep = (hrs, bedTxt) => { setDay(date, { sleepH: hrs, bedTime: bedTxt }); };
+  const manualSleep = () => {
+    const bt = h('input', { type: 'time', value: '22:30', 'aria-label': 'Bedtime' }); const wt = h('input', { type: 'time', value: '06:00', 'aria-label': 'Wake time' });
+    openSheet('Log last night', h('div', { class: 'stack' },
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, field('Went to bed', bt, nid())), h('div', { class: 'grow' }, field('Woke up', wt, nid()))),
+      h('button', { class: 'btn primary', onclick: () => {
+        const [bh, bm] = bt.value.split(':').map(Number), [wh, wm] = wt.value.split(':').map(Number); if ([bh, bm, wh, wm].some(Number.isNaN)) return;
+        let mins = (wh * 60 + wm) - (bh * 60 + bm); if (mins <= 0) mins += 1440;
+        saveSleep(Math.round((mins / 60) * 10) / 10, bt.value); closeSheet(); toast(`Logged ${fmt(Math.round((mins / 60) * 10) / 10)} h`); render();
+      } }, 'Save')));
+  };
+  const lastPill = lastSleep ? h('span', { class: 'pill ' + (lastSleep.data.sleepH >= sleepHrs ? 'good' : 'junk') }, `${fmt(lastSleep.data.sleepH)} h`) : null;
   const sleepCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep'), h('span', { class: 'muted small num' }, `${sleepHrs} h target`)),
-    wakeAt ? h('div', { class: 'stack', style: 'gap:8px' },
-      h('div', { class: 'sleepbig' }, h('span', { class: 'wl' }, `In bed since ${tm(bedAt)}`), h('b', { class: 'num' }, `Wake at ${tm(wakeAt)}`)),
+    bedAt ? h('div', { class: 'stack', style: 'gap:8px' },
+      h('div', { class: 'sleepbig' }, h('span', { class: 'wl' }, 'In bed since'), h('b', { class: 'num' }, tm(bedAt))),
       h('div', { class: 'row' },
-        h('a', { class: 'btn primary grow', href: alarmHref(wakeAt) }, 'Set alarm'),
-        h('button', { class: 'btn grow', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setDay(date, { sleepH: hrs }); setCfgKey({ bedAt: null }); toast(`Slept about ${hrs} h`); render(); } }, "I'm up"),
-        h('button', { class: 'btn icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')),
-      h('p', { class: 'muted small' }, 'Set alarm opens your Clock app with this time filled in. If it does not, set it by hand.'))
+        h('button', { class: 'btn primary grow', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setCfgKey({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } saveSleep(hrs, `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
+        h('button', { class: 'btn icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')))
     : h('div', { class: 'stack', style: 'gap:8px' },
-      h('button', { class: 'btn primary', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Going to bed now'),
-      h('p', { class: 'muted small' }, lastSleep ? `Last sleep logged: ${fmt(lastSleep.data.sleepH)} h (${dayLabel(lastSleep.date)}). Tap when you lie down and the wake time is worked out for you.` : 'Tap when you lie down. The wake time is worked out from your sleep target.')));
+      h('div', { class: 'row' }, h('button', { class: 'btn primary grow', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Going to bed now'), h('button', { class: 'btn grow', onclick: manualSleep }, 'Log manually')),
+      lastSleep ? h('div', { class: 'row between' }, h('span', { class: 'muted small' }, `Last logged ${dayLabel(lastSleep.date)}${lastSleep.data.bedTime ? ', bed ' + lastSleep.data.bedTime : ''}`), lastPill) : h('p', { class: 'muted small' }, 'Tap when you lie down, then tap again when you wake. Or log it by hand.')));
   root.append(sleepCard);
   const wml = dr?.data.water || 0; const wT = c.water || 3000;
   root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Water'), h('span', { class: 'muted small num' }, `${(wml / 1000).toFixed(2).replace(/\.?0+$/, '')} of ${(wT / 1000).toFixed(1).replace(/\.0$/, '')} L`)),
@@ -1185,6 +1193,8 @@ function renderReview() {
   const stepAvg = stepDays.length ? stepDays.reduce((a, d) => a + dayRec(d).data.steps, 0) / stepDays.length : 0;
   const stepHit = days.filter((d) => (dayRec(d)?.data.steps || 0) >= c.steps).length;
   const physioN = days.filter((d) => dayRec(d)?.data.physio).length;
+  const sleepDays = days.filter((d) => (dayRec(d)?.data.sleepH || 0) > 0); const sleepAvg = sleepDays.length ? sleepDays.reduce((a, d) => a + dayRec(d).data.sleepH, 0) / sleepDays.length : 0;
+  const waterDays = days.filter((d) => (dayRec(d)?.data.water || 0) > 0); const waterAvg = waterDays.length ? waterDays.reduce((a, d) => a + dayRec(d).data.water, 0) / waterDays.length : 0;
   const protHit = days.filter((d) => mealsOn(d).length && sumMeals(mealsOn(d)).p >= c.protein).length;
   const pct = (v, t) => Math.max(0, Math.min(100, t ? (v / t) * 100 : 0));
   const tile = (l, v, sub, p) => h('div', { class: 'wtile' }, h('span', { class: 'wl' }, l), h('b', { class: 'num' }, v),
@@ -1206,7 +1216,9 @@ function renderReview() {
       tile('Avg protein', logged.length ? `${fmt(tot.p / logged.length)} g` : '–', `goal ${c.protein} g · ${protHit} hit`, logged.length ? pct(tot.p / logged.length, c.protein) : 0),
       tile('Gym', `${gymN}/${c.gymPerWeek}`, gymN >= c.gymPerWeek ? 'Weekly goal met' : `${c.gymPerWeek - gymN} to go`, pct(gymN, c.gymPerWeek)),
       tile('Steps', stepDays.length ? kc(stepAvg) : '–', `avg · ${stepHit} day(s) hit`, stepDays.length ? pct(stepAvg, c.steps) : 0),
-      tile('Physio', `${physioN}`, 'day(s) this week', pct(physioN, 7))),
+      tile('Physio', `${physioN}`, 'day(s) this week', pct(physioN, 7)),
+      tile('Sleep', sleepDays.length ? `${fmt(sleepAvg)} h` : '–', sleepDays.length ? `avg · ${sleepDays.length} night(s) · target ${c.sleepH || 7} h` : 'not logged', sleepDays.length ? pct(sleepAvg, c.sleepH || 7) : 0),
+      tile('Water', waterDays.length ? `${(waterAvg / 1000).toFixed(1)} L` : '–', waterDays.length ? `avg per day · goal ${((c.water || 3000) / 1000).toFixed(1)} L` : 'not logged', waterDays.length ? pct(waterAvg, c.water || 3000) : 0)),
     qn ? h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Meal quality'), h('span', { class: 'muted small num' }, `${Math.round((cnt.junk / qn) * 100)}% junk`)), qbar,
       h('div', { class: 'qleg small' }, h('span', { class: 'good' }, `${cnt.good} good`), h('span', { class: 'ok' }, `${cnt.ok} okay`), h('span', { class: 'junk' }, `${cnt.junk} junk`))) : null));
 
