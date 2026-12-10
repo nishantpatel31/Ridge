@@ -194,9 +194,17 @@ button.rowbtn:first-child { border-top: 0; }
 .sleepbig { display: flex; flex-direction: column; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
 .sleepbig b { font-size: 26px; line-height: 1.15; }
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.chkrow { display: flex; gap: 4px; justify-content: space-between; }
-.chk { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
-.chk i { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; color: #fff; }
+.tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ttile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tbody { display: flex; flex-direction: column; gap: 1px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; min-width: 0; }
+.tbody b { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; }
+.ttile .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.ttile .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.ttile .row { gap: 6px; }
+.card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
+.chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
+.chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.chk i { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; color: #fff; }
 .chk.on { color: var(--good); background: var(--good-soft); border-color: transparent; }
 .chk.on i { background: var(--good); border-color: var(--good); }
 .card > .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
@@ -1004,11 +1012,12 @@ function renderToday() {
     h('div', { class: 'macs' }, mac('Protein', t.p, c.protein), mac('Carbs', t.c, carbT), mac('Fat', t.f, fatT))));
 
   const ckT = checks(date); const SHORT = { meals: 'Meals', protein: 'Protein', gym: 'Gym', physio: 'Physio', steps: 'Steps' };
-  root.append(h('div', { class: 'chkrow', role: 'group', 'aria-label': 'Checks for this day' }, Object.keys(SHORT).map((k) => h('span', { class: 'chk' + (ckT[k] ? ' on' : '') }, h('i', { 'aria-hidden': 'true' }, ckT[k] ? '✓' : ''), SHORT[k], h('span', { class: 'sr' }, ckT[k] ? ' met' : ' not met')))));
-
   const streak = (key) => { let d = todayS(); if (!checks(d)[key]) d = addDays(d, -1); let n = 0; for (let i = 0; i < 400 && checks(d)[key]; i++) { n++; d = addDays(d, -1); } return n; };
-  const sMeals = streak('meals'), sSteps = streak('steps'), sProt = streak('protein');
-  if (sMeals + sSteps + sProt > 0) root.append(h('div', { class: 'streaks' }, [['Logging', sMeals], ['Protein', sProt], ['Steps', sSteps]].map(([l, n]) => h('div', { class: 'strk' + (n ? ' on' : '') }, h('b', { class: 'num' }, n, h('small', { style: 'font-size:12px;font-weight:600' }, n === 1 ? ' day' : ' days')), h('span', {}, `${l} streak`)))));
+  const sMeals = streak('meals'), sProt = streak('protein'), sSteps = streak('steps');
+  const streakTxt = [['logging', sMeals], ['protein', sProt], ['steps', sSteps]].filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}d`).join(' · ');
+  root.lastChild.append(
+    h('div', { class: 'chkrow', role: 'group', 'aria-label': 'Checks for this day' }, Object.keys(SHORT).map((k) => h('span', { class: 'chk' + (ckT[k] ? ' on' : '') }, h('i', { 'aria-hidden': 'true' }, ckT[k] ? '✓' : ''), SHORT[k], h('span', { class: 'sr' }, ckT[k] ? ' met' : ' not met')))),
+    ...(streakTxt ? [h('p', { class: 'muted small', style: 'margin:0' }, `Streaks: ${streakTxt}`)] : []));
 
   const recs = list('recipe');
   if (recs.length) {
@@ -1040,20 +1049,20 @@ function renderToday() {
   root.append(mealsCard);
 
   const gm = workoutOn(date);
-  const stepsIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', placeholder: '0', value: dr?.data.steps ?? '', onchange: (e) => { setDay(date, { steps: num(e.target.value) || 0 }); render(); } });
   const stepsNow = dr?.data.steps || 0;
   const lw = latestDay('weight'); const dAgo = lw ? Math.round((new Date(todayS() + 'T00:00:00') - new Date(lw.date + 'T00:00:00')) / 864e5) : null;
-  const wtIn = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: lw ? fmt(lw.data.weight) : 'kg', value: dr?.data.weight ?? '', 'aria-label': 'Body weight in kg', onchange: (e) => { const v = num(e.target.value); setDay(date, { weight: v > 0 ? v : undefined }); render(); } });
-  const weighRow = h('div', { class: 'stack', style: 'gap:6px' },
-    h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Weight, kg (optional)'), lw ? h('span', { class: 'muted small num' }, `last ${fmt(lw.data.weight)} · ${dAgo === 0 ? 'today' : dAgo + ' d ago'}`) : null),
-    wtIn,
-    dAgo != null && dAgo >= 7 ? h('p', { class: 'small', style: 'color:var(--ok)' }, `It has been ${dAgo} days since your last weigh-in.`) : null);
   const sRec = list('settings')[0]; const setCfgKey = (patch) => { if (sRec) { sRec.data = { ...sRec.data, ...patch }; persist(sRec); } };
   const tm = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   const sleepHrs = c.sleepH || 7;
   let bedAt = sRec?.data.bedAt ? new Date(sRec.data.bedAt) : null; if (bedAt && Date.now() - bedAt.getTime() > 16 * 36e5) bedAt = null;
   const lastSleep = list('day').filter((d) => d.data.sleepH > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
   const saveSleep = (hrs, bedTxt) => { setDay(date, { sleepH: hrs, bedTime: bedTxt }); };
+  const numSheet = (title, label, cur, key, step) => {
+    const inp = h('input', { type: 'number', inputmode: step ? 'decimal' : 'numeric', min: '0', step: step || '1', value: cur ?? '', 'aria-label': label });
+    const save = () => { const v = num(inp.value); setDay(date, { [key]: v > 0 ? v : (key === 'weight' ? undefined : 0) }); closeSheet(); render(); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+    openSheet(title, h('div', { class: 'stack' }, field(label, inp, nid()), h('button', { class: 'btn primary', onclick: save }, 'Save')));
+  };
   const manualSleep = () => {
     const bt = h('input', { type: 'time', value: '22:30', 'aria-label': 'Bedtime' }); const wt = h('input', { type: 'time', value: '06:00', 'aria-label': 'Wake time' });
     openSheet('Log last night', h('div', { class: 'stack' },
@@ -1064,31 +1073,28 @@ function renderToday() {
         saveSleep(Math.round((mins / 60) * 10) / 10, bt.value); closeSheet(); toast(`Logged ${fmt(Math.round((mins / 60) * 10) / 10)} h`); render();
       } }, 'Save')));
   };
-  const lastPill = lastSleep ? h('span', { class: 'pill ' + (lastSleep.data.sleepH >= sleepHrs ? 'good' : 'junk') }, `${fmt(lastSleep.data.sleepH)} h`) : null;
-  const sleepCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep'), h('span', { class: 'muted small num' }, `${sleepHrs} h target`)),
-    bedAt ? h('div', { class: 'stack', style: 'gap:8px' },
-      h('div', { class: 'sleepbig' }, h('span', { class: 'wl' }, 'In bed since'), h('b', { class: 'num' }, tm(bedAt))),
-      h('div', { class: 'row' },
-        h('button', { class: 'btn primary grow', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setCfgKey({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } saveSleep(hrs, `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
-        h('button', { class: 'btn icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')))
-    : h('div', { class: 'stack', style: 'gap:8px' },
-      h('div', { class: 'row' }, h('button', { class: 'btn primary grow', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Going to bed now'), h('button', { class: 'btn grow', onclick: manualSleep }, 'Log manually')),
-      lastSleep ? h('div', { class: 'row between' }, h('span', { class: 'muted small' }, `Last logged ${dayLabel(lastSleep.date)}${lastSleep.data.bedTime ? ', bed ' + lastSleep.data.bedTime : ''}`), lastPill) : h('p', { class: 'muted small' }, 'Tap when you lie down, then tap again when you wake. Or log it by hand.')));
-  root.append(sleepCard);
   const wml = dr?.data.water || 0; const wT = c.water || 3000;
-  root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Water'), h('span', { class: 'muted small num' }, `${(wml / 1000).toFixed(2).replace(/\.?0+$/, '')} of ${(wT / 1000).toFixed(1).replace(/\.0$/, '')} L`)),
-    h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (wml / wT) * 100)}%` })),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn grow', onclick: () => { setDay(date, { water: wml + 250 }); render(); } }, '+ Glass 250'),
-      h('button', { class: 'btn grow', onclick: () => { setDay(date, { water: wml + 500 }); render(); } }, '+ Bottle 500'),
-      h('button', { class: 'btn icon', 'aria-label': 'Undo last glass', disabled: wml <= 0, onclick: () => { setDay(date, { water: Math.max(0, wml - 250) }); render(); } }, '−'))));
-  root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Movement'), h('span', { class: 'muted small num' }, `${stepsNow ? Math.round(Math.min(100, (stepsNow / c.steps) * 100)) : 0}% of ${kc(c.steps)} steps`)),
-    field('Steps today', stepsIn, nid()),
-    h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (stepsNow / c.steps) * 100)}%` })),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn grow', 'aria-pressed': String(!!dr?.data.physio), onclick: () => { setDay(date, { physio: !dr?.data.physio }); render(); } }, dr?.data.physio ? '✓ Physio done' : 'Physio done?'),
-      h('button', { class: 'btn grow', onclick: () => { state.tab = 'gym'; render(); } }, gymDone(gm) ? `Gym · ${gm.data.exercises.length} exercises` : 'Open gym')),
-    weighRow));
+  const L = (ml) => (ml / 1000).toFixed(2).replace(/\.?0+$/, '') || '0';
+  const tile = (label, value, sub, p, actions, onTap) => h('div', { class: 'ttile' },
+    h(onTap ? 'button' : 'div', onTap ? { class: 'tbody', onclick: onTap } : { class: 'tbody' }, h('span', { class: 'wl' }, label), h('b', { class: 'num' }, value), h('span', { class: 'ws' }, sub)),
+    p != null ? h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(0, Math.min(100, p))}%` })) : null, actions);
+  const sleepTile = bedAt
+    ? tile('In bed since', tm(bedAt), 'Tap when you wake', null, h('div', { class: 'row' },
+      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setCfgKey({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } saveSleep(hrs, `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
+      h('button', { class: 'btn small icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')))
+    : tile('Sleep', lastSleep ? `${fmt(lastSleep.data.sleepH)} h` : '–', lastSleep ? `last ${dayLabel(lastSleep.date).split(',')[0]} · target ${sleepHrs} h` : `target ${sleepHrs} h`, lastSleep ? (lastSleep.data.sleepH / sleepHrs) * 100 : 0, h('div', { class: 'row' },
+      h('button', { class: 'btn small grow', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Bed now'),
+      h('button', { class: 'btn small grow', onclick: manualSleep }, 'Log')));
+  root.append(h('div', { class: 'tgrid' },
+    tile('Water', `${L(wml)} L`, `goal ${L(wT)} L`, (wml / wT) * 100, h('div', { class: 'row' },
+      h('button', { class: 'btn small grow', onclick: () => { setDay(date, { water: wml + 250 }); render(); } }, '+250'),
+      h('button', { class: 'btn small grow', onclick: () => { setDay(date, { water: wml + 500 }); render(); } }, '+500'),
+      h('button', { class: 'btn small icon', 'aria-label': 'Undo last 250 ml', disabled: wml <= 0, onclick: () => { setDay(date, { water: Math.max(0, wml - 250) }); render(); } }, '−'))),
+    tile('Steps', stepsNow ? kc(stepsNow) : '–', `goal ${kc(c.steps)}`, (stepsNow / c.steps) * 100, h('button', { class: 'btn small', onclick: () => numSheet('Steps today', 'Steps', dr?.data.steps, 'steps') }, stepsNow ? 'Edit' : 'Add steps')),
+    sleepTile,
+    tile('Weight', lw ? `${fmt(lw.data.weight)} kg` : '–', lw ? (dAgo === 0 ? 'logged today' : `${dAgo} days ago`) : 'not logged', null, h('button', { class: 'btn small', onclick: () => numSheet('Weight today', 'Weight, kg', dr?.data.weight, 'weight', 'any') }, dAgo === 0 ? 'Edit' : 'Log weight')),
+    tile('Physio', dr?.data.physio ? 'Done' : 'Not yet', 'today', null, h('button', { class: 'btn small' + (dr?.data.physio ? '' : ' primary'), 'aria-pressed': String(!!dr?.data.physio), onclick: () => { setDay(date, { physio: !dr?.data.physio }); render(); } }, dr?.data.physio ? 'Undo' : 'Mark done')),
+    tile('Gym', gymDone(gm) ? `${gm.data.exercises.length} exercises` : 'Not yet', gymDone(gm) ? 'logged today' : `${c.gymPerWeek} days a week`, null, h('button', { class: 'btn small', onclick: () => { state.tab = 'gym'; render(); } }, 'Open gym'))));
   root.append(h('button', { class: 'fab', 'aria-label': 'Add meal', onclick: () => mealSheet(date) }, '+ Meal'));
   return root;
 }
