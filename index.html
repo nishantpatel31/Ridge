@@ -993,9 +993,10 @@ function recipeSheet(rec) {
 function renderToday() {
   const date = state.date; const c = cfg(); const ms = mealsOn(date); const t = sumMeals(ms); const dr = dayRec(date);
   const root = h('div', { class: 'stack' }, dateNav());
-  const needsBackup = !list('settings')[0]?.data.lastBackup && list('meal').length >= 3;
+  const lbAt = list('settings')[0]?.data.lastBackup; const lbDays = lbAt ? Math.floor((Date.now() - new Date(lbAt).getTime()) / 864e5) : null;
+  const needsBackup = list('meal').length >= 3 && (lbAt == null || lbDays >= 7);
   if (state.memory) root.append(h('div', { class: 'notice' }, 'This browser is blocking storage. Entries last only until you close the page.'));
-  else if (needsBackup) root.append(h('div', { class: 'notice row between' }, h('span', {}, 'No backup yet. A cleared browser would erase your log.'), h('button', { class: 'btn small', onclick: () => { (state.fold ||= {}).backup = true; state.tab = 'review'; render(); window.scrollTo(0, 0); } }, 'Back up')));
+  else if (needsBackup) root.append(h('div', { class: 'notice row between' }, h('span', {}, lbAt == null ? 'No backup yet. A cleared browser would erase your log.' : `Last backup was ${lbDays} days ago. Back up again to stay safe.`), h('button', { class: 'btn small', onclick: () => { (state.fold ||= {}).backup = true; state.tab = 'review'; render(); window.scrollTo(0, 0); } }, 'Back up')));
 
   const fatT = Math.round((c.kcal * 0.25) / 9), carbT = Math.max(0, Math.round((c.kcal - c.protein * 4 - fatT * 9) / 4));
   const left = c.kcal - t.kcal; const frac = Math.max(0, Math.min(1, c.kcal ? t.kcal / c.kcal : 0));
@@ -1359,6 +1360,16 @@ function renderReview() {
         } catch (e) { msg.textContent = e.message; }
         b.disabled = false;
       } }, 'Save backup'),
+      (navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] })) ? h('button', { class: 'btn grow', onclick: async (ev) => {
+        const b = ev.currentTarget; b.disabled = true; msg.textContent = 'Encrypting…';
+        try {
+          const text = await S.exportBackup(pass.value); const name = `backup-${todayS()}.ubk.txt`;
+          await navigator.share({ files: [new File([text], name, { type: 'text/plain' })], title: name });
+          const r = list('settings')[0]; if (r) { r.data = { ...r.data, lastBackup: new Date().toISOString() }; persist(r); }
+          msg.textContent = 'Shared. Keep that copy somewhere outside this phone, like Drive or email.'; render();
+        } catch (e) { msg.textContent = e?.name === 'AbortError' ? 'Share cancelled.' : e.message; }
+        b.disabled = false;
+      } }, 'Share backup') : null,
       h('button', { class: 'btn grow', onclick: async (ev) => {
         const b = ev.currentTarget; const f = file.files[0];
         if (!f) { msg.textContent = 'Choose a backup file first.'; return; }
@@ -1368,6 +1379,7 @@ function renderReview() {
         b.disabled = false;
       } }, 'Restore')),
     field('Backup file to restore', file, nid()), out, msg,
+    h('p', { class: 'small num' }, `In this browser now: ${list('meal').length} meals, ${list('workout').length} workouts, ${list('day').length} daily entries.`),
     h('p', { class: 'muted small' }, state.memory ? 'Storage status: blocked by this browser.' : state.persisted ? 'Storage status: kept by the browser.' : 'Storage status: the browser may clear it if space runs low.'),
     h('p', { class: 'muted small' }, `Universe kit v${KIT_VERSION}`)), lb ? `Last backup ${new Date(lb).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'No backup yet'));
   return root;
