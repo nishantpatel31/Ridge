@@ -568,6 +568,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
+const APP_V = 'v27';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1087,6 +1088,7 @@ function renderToday() {
   const lw = latestDay('weight'); const dAgo = lw ? Math.round((new Date(todayS() + 'T00:00:00') - new Date(lw.date + 'T00:00:00')) / 864e5) : null;
   const sRec = list('settings')[0]; const setCfgKey = (patch) => { if (sRec) { sRec.data = { ...sRec.data, ...patch }; persist(sRec); } };
   const tm = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const tm24 = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const sleepHrs = c.sleepH || 7;
   let bedAt = sRec?.data.bedAt ? new Date(sRec.data.bedAt) : null; if (bedAt && Date.now() - bedAt.getTime() > 16 * 36e5) bedAt = null;
   const lastSleep = list('day').filter((d) => d.data.sleepH > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -1097,16 +1099,7 @@ function renderToday() {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     openSheet(title, h('div', { class: 'stack' }, field(label, inp, nid()), h('button', { class: 'btn primary', onclick: save }, 'Save')));
   };
-  const manualSleep = () => {
-    const bt = h('input', { type: 'time', value: '22:30', 'aria-label': 'Bedtime' }); const wt = h('input', { type: 'time', value: '06:00', 'aria-label': 'Wake time' });
-    openSheet('Log last night', h('div', { class: 'stack' },
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, field('Went to bed', bt, nid())), h('div', { class: 'grow' }, field('Woke up', wt, nid()))),
-      h('button', { class: 'btn primary', onclick: () => {
-        const [bh, bm] = bt.value.split(':').map(Number), [wh, wm] = wt.value.split(':').map(Number); if ([bh, bm, wh, wm].some(Number.isNaN)) return;
-        let mins = (wh * 60 + wm) - (bh * 60 + bm); if (mins <= 0) mins += 1440;
-        saveSleep(Math.round((mins / 60) * 10) / 10, bt.value); closeSheet(); toast(`Logged ${fmt(Math.round((mins / 60) * 10) / 10)} h`); render();
-      } }, 'Save')));
-  };
+  const manualSleep = () => sleepSheet(date);
   const wml = dr?.data.water || 0; const wT = c.water || 3000;
   const L = (ml) => (ml / 1000).toFixed(2).replace(/\.?0+$/, '') || '0';
   const tile = (label, value, sub, p, actions, onTap) => h('div', { class: 'ttile' },
@@ -1114,7 +1107,7 @@ function renderToday() {
     p != null ? h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(0, Math.min(100, p))}%` })) : null, actions);
   const sleepTile = bedAt
     ? tile('In bed since', tm(bedAt), 'Tap when you wake', null, h('div', { class: 'row' },
-      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setCfgKey({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } saveSleep(hrs, `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
+      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setCfgKey({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } setDay(date, { sleepH: hrs, bedTime: `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`, wakeTime: tm24(new Date()) }); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
       h('button', { class: 'btn small icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')))
     : tile('Sleep', lastSleep ? `${fmt(lastSleep.data.sleepH)} h` : '–', lastSleep ? `last ${dayLabel(lastSleep.date).split(',')[0]} · target ${sleepHrs} h` : `target ${sleepHrs} h`, lastSleep ? (lastSleep.data.sleepH / sleepHrs) * 100 : 0, h('div', { class: 'row' },
       h('button', { class: 'btn small grow', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Bed now'),
@@ -1489,7 +1482,7 @@ function renderReview() {
         b.disabled = false;
       } }, 'Restore')),
     field('Backup file to restore', file, nid()), out, msg,
-    h('p', { class: 'small num' }, `In this browser now: ${list('meal').length} meals, ${list('workout').length} workouts, ${list('day').length} daily entries.`),
+    h('p', { class: 'small num' }, `App ${APP_V}. In this browser now: ${list('meal').length} meals, ${list('workout').length} workouts, ${list('day').length} daily entries.`),
     h('p', { class: 'muted small' }, state.memory ? 'Storage status: blocked by this browser.' : state.persisted ? 'Storage status: kept by the browser.' : 'Storage status: the browser may clear it if space runs low.'),
     h('p', { class: 'muted small' }, `Universe kit v${KIT_VERSION}`)), lb ? `Last backup ${new Date(lb).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'No backup yet'));
   return root;
@@ -1567,6 +1560,38 @@ function bodySheet() {
     } }, 'Save'));
   openSheet('Update body details', body);
 }
+function sleepSheet(date) {
+  const rec = dayRec(date); const bt = h('input', { type: 'time', value: rec?.data.bedTime || '22:30', 'aria-label': 'Bedtime' }); const wt = h('input', { type: 'time', value: rec?.data.wakeTime || '06:00', 'aria-label': 'Wake time' });
+  openSheet(date === todayS() ? 'Log last night' : `Sleep, ${dayLabel(date)}`, h('div', { class: 'stack' },
+    h('p', { class: 'muted small', style: 'margin:0' }, 'The night before this morning.'),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, field('Went to bed', bt, nid())), h('div', { class: 'grow' }, field('Woke up', wt, nid()))),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary grow', onclick: () => {
+        const [bh, bm] = bt.value.split(':').map(Number), [wh, wm] = wt.value.split(':').map(Number); if ([bh, bm, wh, wm].some(Number.isNaN)) return;
+        let mins = (wh * 60 + wm) - (bh * 60 + bm); if (mins <= 0) mins += 1440; const hrs = Math.round((mins / 60) * 10) / 10;
+        setDay(date, { sleepH: hrs, bedTime: bt.value, wakeTime: wt.value }); closeSheet(); toast(`Logged ${fmt(hrs)} h`); render();
+      } }, 'Save'),
+      rec?.data.sleepH ? h('button', { class: 'btn danger', onclick: () => { setDay(date, { sleepH: undefined, bedTime: undefined, wakeTime: undefined }); closeSheet(); render(); } }, 'Delete') : null)));
+}
+
+function sleepCard() {
+  const c = cfg(); const T = c.sleepH || 7; const t0 = todayS();
+  const nights = (n) => Array.from({ length: n }, (_, i) => addDays(t0, i - (n - 1))).map((d) => ({ d, r: dayRec(d) })).filter((x) => x.r?.data.sleepH > 0);
+  const n7 = nights(7), n30 = nights(30); const avg = (a) => (a.length ? a.reduce((s, x) => s + x.r.data.sleepH, 0) / a.length : 0);
+  const bts = n30.map((x) => x.r.data.bedTime).filter(Boolean).map((v) => { const [a, b] = v.split(':').map(Number); return (a * 60 + b - 18 * 60 + 1440) % 1440; });
+  const avgBed = bts.length ? (() => { const m = (Math.round(bts.reduce((a, b) => a + b, 0) / bts.length) + 18 * 60) % 1440; const hh = Math.floor(m / 60), mm = m % 60; return new Date(2000, 0, 1, hh, mm).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); })() : '–';
+  const stat = (l, v, sub) => h('div', { class: 'wtile' }, h('span', { class: 'wl' }, l), h('b', { class: 'num' }, v), h('span', { class: 'ws' }, sub));
+  const last = n30[n30.length - 1];
+  const bars = Array.from({ length: 7 }, (_, i) => addDays(t0, i - 6)).map((d) => { const hrs = dayRec(d)?.data.sleepH || 0; return h('div', { class: 'sb' }, h('span', { class: 'sbv num' }, hrs ? fmt(hrs) : ''), h('div', { class: 'sbar' }, h('i', { class: hrs ? (hrs >= T ? 'ok' : 'low') : '', style: `height:${hrs ? Math.min(100, (hrs / 9) * 100) : 0}%` })), h('span', { class: 'wd' }, new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'narrow' }))); });
+  return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep'), h('button', { class: 'btn small primary', onclick: () => sleepSheet(t0) }, '+ Log')),
+    n30.length ? h('div', { class: 'stack', style: 'gap:10px' },
+      h('div', { class: 'wgrid' }, stat('Last logged', last ? `${fmt(last.r.data.sleepH)} h` : '–', last ? dayLabel(last.d) : ''), stat('7-day average', n7.length ? `${fmt(avg(n7))} h` : '–', `target ${T} h`), stat('30-day average', `${fmt(avg(n30))} h`, `${n30.length} night(s)`), stat('Usual bedtime', avgBed, bts.length ? 'last 30 days' : 'log a bedtime')),
+      h('div', { class: 'sleepbars', role: 'img', 'aria-label': 'Hours slept in the last 7 days' }, bars),
+      h('p', { class: 'muted small', style: 'margin:0' }, `Green means ${T} h or more. Tap a night to edit it.`),
+      h('div', { class: 'list' }, n30.slice(-7).reverse().map((x) => h('button', { class: 'item rowbtn', onclick: () => sleepSheet(x.d) }, h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(x.d)), h('div', { class: 'sub num' }, [x.r.data.bedTime ? `bed ${x.r.data.bedTime}` : '', x.r.data.wakeTime ? `up ${x.r.data.wakeTime}` : ''].filter(Boolean).join(' · ') || 'times not logged')), h('b', { class: 'num' }, `${fmt(x.r.data.sleepH)} h`), h('span', { class: 'muted' }, '›')))))
+    : h('p', { class: 'empty' }, 'No sleep logged yet. Use Bed now and I am up on the Today page, or tap + Log to add last night.'));
+}
+
 function renderBody() {
   const c = cfg(); const ht = num(c.heightCm); const hm = ht > 50 ? ht / 100 : 0;
   const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Body'), h('button', { class: 'btn small primary', onclick: bodySheet }, '+ Update')));
@@ -1611,6 +1636,7 @@ function renderBody() {
     root.append(trend);
   }
 
+  root.append(sleepCard());
   const MEAS = [['chest', 'Chest', 1], ['waist', 'Waist', -1], ['biceps', 'Biceps', 1], ['neck', 'Neck', 0], ['hip', 'Hip', 0]];
   const series = (k) => list('day').filter((d) => d.data[k] > 0).sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ date: d.date, v: d.data[k] }));
   const R1 = (x) => Math.round(x * 10) / 10;
