@@ -221,6 +221,14 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb span { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; }
 .photo-full { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--bg); }
+.rlist { display: flex; flex-direction: column; gap: 2px; }
+.rrow { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 6px; border-radius: 10px; background: transparent; border: 0; text-align: left; color: inherit; font: inherit; width: 100%; }
+.rrow:active { background: var(--bg); }
+.rrow .rbox { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--line); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-style: normal; flex: none; }
+.rrow.done .rbox { background: var(--good); border-color: var(--good); }
+.rrow.done .grow { color: var(--muted); text-decoration: line-through; }
+.rrow .rt { font-size: 12px; color: var(--muted); min-width: 64px; }
+.card > .bar { margin: 2px 0; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -577,7 +585,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v28';
+const APP_V = 'v29';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1021,6 +1029,42 @@ function sleepAdvice(hrs, c) {
   return { k: 'junk', head: 'Short night', body: `You slept ${fmt(hrs)} h. A walk and your physio may serve you better today. Your call.` };
 }
 
+const fmtMin = (m) => new Date(2000, 0, 1, Math.floor(m / 60) % 24, m % 60).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const routineItems = () => list('routine').slice().sort((a, b) => (a.data.start ?? 9999) - (b.data.start ?? 9999) || a.createdAt.localeCompare(b.createdAt));
+function parseRoutine(text) {
+  const out = []; let prev = -1;
+  for (const raw of text.split(/\n/)) {
+    const line = raw.replace(/^[\s•*\-–—]+/, '').trim(); if (!line || /:\s*$/.test(line)) continue;
+    const m = line.match(/^~?\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*(?:[-–—]\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?)?\s*[:,\-–—]?\s*(.*)$/i);
+    if (!m) { out.push({ title: line.slice(0, 80), start: null }); continue; }
+    const conv = (h0, mi, ap) => { let hh = Number(h0); const mm = Number(mi); if (ap) { hh = hh % 12 + (/pm/i.test(ap) ? 12 : 0); } return hh * 60 + mm; };
+    let a = conv(m[1], m[2], m[3]); const explicit = !!m[3];
+    if (!explicit && a < 720 && prev >= 0 && a < prev && a + 720 >= prev) a += 720;
+    let e = m[4] != null ? conv(m[4], m[5], m[6]) : null;
+    if (e != null && !m[6] && e < a) e += 720;
+    const title = (m[7] || '').trim().slice(0, 80); if (!title || a > 1439) continue;
+    out.push({ title, start: a, end: e != null && e <= 1439 ? e : undefined }); prev = a;
+  }
+  return out;
+}
+function routineSheet() {
+  const draw = () => {
+    body.replaceChildren();
+    const items = routineItems();
+    const ta = h('textarea', { rows: 6, style: 'width:100%', 'aria-label': 'Paste your schedule', placeholder: 'One line per item, like:\n6:00 wake\n6:40-7:40 gym\n9:10 leave for office' });
+    const tIn = h('input', { type: 'time', 'aria-label': 'Time' }); const nIn = h('input', { type: 'text', maxlength: '80', placeholder: 'What to do', 'aria-label': 'Routine item' });
+    body.append(
+      items.length ? h('div', { class: 'list' }, items.map((r) => h('div', { class: 'item' }, h('span', { class: 'num muted small', style: 'min-width:92px' }, r.data.start != null ? fmtMin(r.data.start) + (r.data.end != null ? ' – ' + fmtMin(r.data.end) : '') : 'any time'), h('div', { class: 'grow name' }, r.data.title),
+        h('button', { class: 'btn small icon ghost', 'aria-label': 'Remove ' + r.data.title, onclick: () => { drop(r, r.data.title); draw(); } }, '✕')))) : h('p', { class: 'empty' }, 'No routine yet. Paste your schedule below or add items one at a time.'),
+      h('span', { class: 'wl' }, 'Add one item'), h('div', { class: 'row' }, h('div', { style: 'width:120px' }, tIn), h('div', { class: 'grow' }, nIn)),
+      h('button', { class: 'btn', onclick: () => { const v = nIn.value.trim(); if (!v) return; let st = null; if (tIn.value) { const [a, b] = tIn.value.split(':').map(Number); st = a * 60 + b; } create('routine', todayS(), { title: v, start: st }); render(); draw(); } }, 'Add item'),
+      h('span', { class: 'wl' }, 'Or paste a whole schedule'), ta,
+      h('p', { class: 'muted small', style: 'margin:0' }, 'Times without am or pm after a later time are read as the evening, so "9:10" then "7:30" becomes 7:30 pm. Lines ending with a colon are skipped. Check the result and remove anything wrong.'),
+      h('button', { class: 'btn primary', onclick: () => { const parsed = parseRoutine(ta.value); if (!parsed.length) { toast('Nothing to add'); return; } parsed.forEach((p) => create('routine', todayS(), p)); toast(`Added ${parsed.length} items`); render(); draw(); } }, 'Add from text'));
+  };
+  const body = h('div', { class: 'stack' }); draw(); openSheet('Daily routine', body);
+}
+
 function renderToday() {
   const date = state.date; const c = cfg(); const ms = mealsOn(date); const t = sumMeals(ms); const dr = dayRec(date);
   const root = h('div', { class: 'stack' }, dateNav());
@@ -1092,6 +1136,22 @@ function renderToday() {
   mealsCard.append(lst);
   root.append(mealsCard);
 
+  { // routine checklist
+    const items = routineItems(); const done = new Set(dr?.data.routineDone || []);
+    if (!items.length) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Routine'), h('button', { class: 'btn small', onclick: routineSheet }, 'Set up')), h('p', { class: 'empty', style: 'margin:0' }, 'Put your daily schedule here as a checklist. Type it in or paste it once.')));
+    else {
+      const nowM = date === todayS() ? new Date().getHours() * 60 + new Date().getMinutes() : -1;
+      const open = items.filter((r) => !done.has(r.id)); const nextIdx = open.findIndex((r) => r.data.start != null && r.data.start >= nowM - 20);
+      const shown = state.routineAll ? items : open.slice(Math.max(0, nextIdx < 0 ? 0 : nextIdx), (nextIdx < 0 ? 0 : nextIdx) + 4);
+      const nextId = (nextIdx >= 0 ? open[nextIdx] : open[0])?.id;
+      const row = (r) => h('button', { class: 'rrow' + (done.has(r.id) ? ' done' : ''), role: 'checkbox', 'aria-checked': String(done.has(r.id)), onclick: () => { const nd = new Set(done); nd.has(r.id) ? nd.delete(r.id) : nd.add(r.id); setDay(date, { routineDone: [...nd] }); render(); } },
+        h('i', { class: 'rbox', 'aria-hidden': 'true' }, done.has(r.id) ? '✓' : ''), h('span', { class: 'rt num' }, r.data.start != null ? fmtMin(r.data.start) : 'any time'), h('span', { class: 'grow' }, r.data.title), r.id === nextId && !done.has(r.id) ? h('span', { class: 'pill ok' }, 'Next') : null);
+      root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Routine', h('span', { class: 'count' }, `${items.filter((r) => done.has(r.id)).length}/${items.length}`)), h('button', { class: 'btn small', onclick: routineSheet }, 'Edit')),
+        h('div', { class: 'bar' }, h('i', { style: `width:${(items.filter((r) => done.has(r.id)).length / items.length) * 100}%` })),
+        shown.length ? h('div', { class: 'rlist' }, shown.map(row)) : h('p', { class: 'empty', style: 'margin:0' }, 'Everything is ticked off for today.'),
+        h('button', { class: 'btn small', onclick: () => { state.routineAll = !state.routineAll; render(); } }, state.routineAll ? 'Show next only' : `Show all ${items.length}`)));
+    }
+  }
   const gm = workoutOn(date);
   const stepsNow = dr?.data.steps || 0;
   const lw = latestDay('weight'); const dAgo = lw ? Math.round((new Date(todayS() + 'T00:00:00') - new Date(lw.date + 'T00:00:00')) / 864e5) : null;
@@ -1302,6 +1362,8 @@ function renderReview() {
   const stepHit = days.filter((d) => (dayRec(d)?.data.steps || 0) >= c.steps).length;
   const physioN = days.filter((d) => dayRec(d)?.data.physio).length;
   const sleepDays = days.filter((d) => (dayRec(d)?.data.sleepH || 0) > 0); const sleepAvg = sleepDays.length ? sleepDays.reduce((a, d) => a + dayRec(d).data.sleepH, 0) / sleepDays.length : 0;
+  const rItems = list('routine'); const rPct = days.map((d) => { const dn = new Set(dayRec(d)?.data.routineDone || []); return rItems.length ? rItems.filter((r) => dn.has(r.id)).length / rItems.length : 0; });
+  const rAvg = rPct.length ? rPct.reduce((a, b) => a + b, 0) / rPct.length : 0; const rPerfect = rPct.filter((x) => x >= 0.999).length;
   const waterDays = days.filter((d) => (dayRec(d)?.data.water || 0) > 0); const waterAvg = waterDays.length ? waterDays.reduce((a, d) => a + dayRec(d).data.water, 0) / waterDays.length : 0;
   const protHit = days.filter((d) => mealsOn(d).length && sumMeals(mealsOn(d)).p >= c.protein).length;
   const pct = (v, t) => Math.max(0, Math.min(100, t ? (v / t) * 100 : 0));
@@ -1326,6 +1388,7 @@ function renderReview() {
       tile('Steps', stepDays.length ? kc(stepAvg) : '–', `avg · ${stepHit} day(s) hit`, stepDays.length ? pct(stepAvg, c.steps) : 0),
       tile('Physio', `${physioN}`, 'day(s) this week', pct(physioN, 7)),
       tile('Sleep', sleepDays.length ? `${fmt(sleepAvg)} h` : '–', sleepDays.length ? `avg · ${sleepDays.length} night(s) · target ${c.sleepH || 7} h` : 'not logged', sleepDays.length ? pct(sleepAvg, c.sleepH || 7) : 0),
+      ...(rItems.length ? [tile('Routine', `${Math.round(rAvg * 100)}%`, 'avg of items done', rAvg * 100), tile('Full days', `${rPerfect}/7`, 'every item ticked', pct(rPerfect, 7))] : []),
       tile('Water', waterDays.length ? `${(waterAvg / 1000).toFixed(1)} L` : '–', waterDays.length ? `avg per day · goal ${((c.water || 3000) / 1000).toFixed(1)} L` : 'not logged', waterDays.length ? pct(waterAvg, c.water || 3000) : 0)),
     qn ? h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Meal quality'), h('span', { class: 'muted small num' }, `${Math.round((cnt.junk / qn) * 100)}% junk`)), qbar,
       h('div', { class: 'qleg small' }, h('span', { class: 'good' }, `${cnt.good} good`), h('span', { class: 'ok' }, `${cnt.ok} okay`), h('span', { class: 'junk' }, `${cnt.junk} junk`))) : null));
