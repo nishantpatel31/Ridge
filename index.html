@@ -214,6 +214,13 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .sbar { width: 100%; height: 64px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
 .sbar i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: transparent; }
 .sbar i.ok { background: var(--good); } .sbar i.low { background: var(--ok); }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.compare > div { display: flex; flex-direction: column; gap: 4px; }
+.thumb { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); aspect-ratio: 3 / 4; display: block; width: 100%; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb span { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; }
+.photo-full { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--bg); }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -271,8 +278,10 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .gtick { position: absolute; bottom: 0; font-size: 12px; color: var(--muted); transform: translateX(-50%); font-variant-numeric: tabular-nums; }
 .spark { width: 100%; height: auto; display: block; }
 .spark text { fill: var(--muted); font-size: 11px; }
-.spark .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.spark .ln { fill: none; stroke: var(--muted); opacity: .45; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 .spark .dot { fill: var(--accent); }
+.spark .pt { fill: var(--muted); opacity: .6; }
+.spark .avg { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .spark .grid { stroke: var(--line); stroke-width: 1; }
 .fold { gap: 0; }
 .fold summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; }
@@ -568,7 +577,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v27';
+const APP_V = 'v28';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1331,6 +1340,16 @@ function renderReview() {
       h('p', { class: 'muted small', style: 'margin:0' }, `Green bars are nights of ${fmt(T)} h or more. A dot under a day means you trained that morning.`),
       long.length + short.length >= 3 ? h('div', { class: 'notice' }, `Last 30 days: after ${fmt(T)} h+ nights you trained ${pcT(long)} mornings. After shorter nights: ${pcT(short)}.`) : h('p', { class: 'empty' }, 'Log a few more nights to see how sleep affects your gym days.')));
   }
+  { // weekly note
+    const mon = (d) => addDays(d, -((parseD(d).getDay() + 6) % 7)); const wk = mon(t0);
+    const cur = dayRec(wk)?.data || {}; const prev = dayRec(addDays(wk, -7))?.data || {};
+    const area = (key, label, ph) => h('div', { class: 'stack', style: 'gap:4px' }, h('span', { class: 'wl' }, label),
+      h('textarea', { rows: 2, maxlength: 280, placeholder: ph, 'aria-label': label, style: 'width:100%', onchange: (e) => { setDay(wk, { [key]: e.target.value.trim() || undefined }); toast('Saved'); } }, cur[key] || ''));
+    root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Weekly note'), h('span', { class: 'muted small' }, `week of ${parseD(wk).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`)),
+      prev.noteFix ? h('div', { class: 'notice' }, h('b', {}, 'Last week you wanted to fix: '), prev.noteFix) : null,
+      area('noteGood', 'One thing that went well', 'For example: trained 3 mornings'),
+      area('noteFix', 'One thing to fix next week', 'For example: in bed by 10:30')));
+  }
   // exercise progress
   const names = [...new Set(list('workout').flatMap((w) => w.data.exercises.map((e) => e.name)))];
   const prog = names.map((n) => {
@@ -1521,6 +1540,9 @@ function gauge(bmi) {
   return h('div', { class: 'gauge', role: 'img', 'aria-label': `BMI ${fmt(bmi)}, ${bmiBand(bmi)[0]}` }, mark, bar,
     [18.5, 23, 25].map((v) => { const t = h('span', { class: 'gtick' }, String(v)); t.style.left = pos(v) + '%'; return t; }));
 }
+function movingAvg(pts) {
+  return pts.map((p, i) => { const t = parseD(p.date).getTime(); const win = pts.slice(0, i + 1).filter((q) => t - parseD(q.date).getTime() <= 6 * 864e5); return win.reduce((a, q) => a + q.v, 0) / win.length; });
+}
 function sparkline(pts) {
   const W = 300, H = 108, L = 6, R = 10, T = 14, B = 36;
   const vs = pts.map((p) => p.v); let lo = Math.min(...vs), hi = Math.max(...vs);
@@ -1528,12 +1550,15 @@ function sparkline(pts) {
   const x = (i) => L + (W - L - R) * (pts.length === 1 ? 0 : i / (pts.length - 1));
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const avgs = movingAvg(pts);
+  const aline = avgs.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const dots = pts.map((p, i) => `<circle class="pt" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="2.2"/>`).join('');
   const last = pts[pts.length - 1];
   const short = (d) => parseD(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const wrap = document.createElement('div');
   wrap.innerHTML = `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend from ${fmt(pts[0].v)} to ${fmt(last.v)} kg">
     <line class="grid" x1="${L}" x2="${W - R}" y1="${y(hi).toFixed(1)}" y2="${y(hi).toFixed(1)}"/><line class="grid" x1="${L}" x2="${W - R}" y1="${y(lo).toFixed(1)}" y2="${y(lo).toFixed(1)}"/>
-    <polyline class="ln" points="${line}"/><circle class="dot" cx="${x(pts.length - 1).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="4.5"/>
+    <polyline class="ln" points="${line}"/>${dots}<polyline class="avg" points="${aline}"/><circle class="dot" cx="${x(pts.length - 1).toFixed(1)}" cy="${y(avgs[avgs.length - 1]).toFixed(1)}" r="4.5"/>
     <text x="${L}" y="${(y(hi) - 4).toFixed(1)}">${fmt(hi)} kg</text><text x="${L}" y="${(y(lo) + 12).toFixed(1)}">${fmt(lo)} kg</text>
     <text x="${L}" y="${H - 4}">${short(pts[0].date)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${short(last.date)}</text></svg>`;
   return wrap.firstChild;
@@ -1631,7 +1656,11 @@ function renderBody() {
     const trend = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Weight trend'), h('span', { class: 'muted small' }, pts.length > 1 ? `last ${pts.length} entries` : '')));
     if (pts.length > 1) {
       const net = Math.round((pts[pts.length - 1].v - pts[0].v) * 10) / 10;
-      trend.append(h('p', { class: 'small num' }, `${fmt(pts[0].v)} → ${fmt(pts[pts.length - 1].v)} kg · `, h('b', {}, `${net > 0 ? '+' : ''}${fmt(net)} kg`)), sparkline(pts));
+      const av = movingAvg(pts); const lastD = parseD(pts[pts.length - 1].date).getTime();
+      let before = -1; for (let i = pts.length - 1; i >= 0; i--) { if (lastD - parseD(pts[i].date).getTime() >= 13 * 864e5) { before = i; break; } }
+      const dAvg = before >= 0 ? Math.round((av[av.length - 1] - av[before]) * 10) / 10 : null;
+      trend.append(h('p', { class: 'small num', style: 'margin:0' }, `7-day average `, h('b', {}, `${fmt(Math.round(av[av.length - 1] * 10) / 10)} kg`), dAvg == null ? '' : ` · ${dAvg > 0 ? '+' : ''}${fmt(dAvg)} kg in about 2 weeks`), sparkline(pts),
+        h('p', { class: 'muted small', style: 'margin:0' }, 'The thick line is your 7-day average. It smooths out daily swings from water and food, so judge progress by it, not by single days.'));
     } else trend.append(h('p', { class: 'empty' }, 'Log your weight on two or more days to see a trend.'));
     root.append(trend);
   }
@@ -1668,7 +1697,35 @@ function renderBody() {
   if (ratios.length) root.append(h('div', { class: 'card' }, h('h2', {}, 'Shape ratios'),
     h('div', { class: 'list' }, ratios.map(([l, v, cl, n]) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, l), h('div', { class: 'sub' }, n)), h('b', { class: 'num', style: 'font-size:20px' }, v), h('span', { class: 'pill ' + cl }, cl === 'good' ? 'On track' : cl === 'ok' ? 'Watch' : 'High')))),
     h('p', { class: 'muted small' }, 'General rules of thumb, not medical advice. Compare against your own earlier numbers more than the targets.')));
+  root.append(photosCard());
   return root;
+}
+
+async function photoResize(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const sc = Math.min(1, 900 / Math.max(bmp.width, bmp.height)); const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+  return cv.toDataURL('image/jpeg', 0.72);
+}
+
+function photoSheet(rec) {
+  openSheet(dayLabel(rec.date), h('div', { class: 'stack' }, h('img', { class: 'photo-full', src: rec.data.img, alt: `Progress photo, ${dayLabel(rec.date)}` }),
+    h('button', { class: 'btn danger', onclick: () => { closeSheet(); drop(rec, 'photo'); } }, 'Delete photo')));
+}
+
+function photosCard() {
+  const ps = list('photo').slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Choose a progress photo', onchange: async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const img = await photoResize(f); create('photo', todayS(), { img }); toast('Photo saved on this phone'); render(); } catch { toast('Could not read that photo'); }
+  } });
+  const thumb = (p) => h('button', { class: 'thumb', 'aria-label': `Open photo from ${dayLabel(p.date)}`, onclick: () => photoSheet(p) }, h('img', { src: p.data.img, alt: '', loading: 'lazy' }), h('span', {}, parseD(p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
+  return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Progress photos', ps.length ? h('span', { class: 'count' }, ps.length) : null), h('button', { class: 'btn small primary', onclick: () => file.click() }, '+ Add')), file,
+    ps.length > 1 ? h('div', { class: 'compare' }, h('div', {}, h('span', { class: 'wl' }, 'First'), thumb(ps[ps.length - 1])), h('div', {}, h('span', { class: 'wl' }, 'Latest'), thumb(ps[0]))) : null,
+    ps.length > 2 ? h('div', { class: 'thumbs' }, ps.slice(1, -1).map(thumb)) : null,
+    ps.length ? null : h('p', { class: 'empty' }, 'Take one photo a month in the same light and pose. Photos stay on this phone, never uploaded. They are included in your backups, which makes the backup file larger.'),
+    ps.length ? h('p', { class: 'muted small', style: 'margin:0' }, 'Photos stay on this phone and are included in your backups.') : null);
 }
 
 /* A card whose title row opens and closes it. Moves the card's own h2 into the summary. */
