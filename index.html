@@ -588,7 +588,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v32';
+const APP_V = 'v33';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1874,6 +1874,7 @@ function photosCard() {
   const thumb = (p) => h('button', { class: 'thumb', 'aria-label': `Open photo from ${dayLabel(p.date)}`, onclick: () => photoSheet(p) }, h('img', { src: p.data.img, alt: '', loading: 'lazy' }), h('span', {}, parseD(p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
   const hasPin = !!cfg().photoPin;
   return h('div', { class: 'card' }, head, file,
+    ps.length === 1 ? h('div', { class: 'thumbs' }, thumb(ps[0])) : null,
     ps.length > 1 ? h('div', { class: 'compare' }, h('div', {}, h('span', { class: 'wl' }, 'First'), thumb(ps[ps.length - 1])), h('div', {}, h('span', { class: 'wl' }, 'Latest'), thumb(ps[0]))) : null,
     ps.length > 2 ? h('div', { class: 'thumbs' }, ps.slice(1, -1).map(thumb)) : null,
     ps.length ? null : h('p', { class: 'empty' }, 'Take one photo a month in the same light and pose. Photos stay on this phone, never uploaded. They are included in your backups, which makes the backup file larger.'),
