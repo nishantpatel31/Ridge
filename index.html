@@ -214,7 +214,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .sbar { width: 100%; height: 64px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
 .sbar i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: transparent; }
 .sbar i.ok { background: var(--good); } .sbar i.low { background: var(--ok); }
-.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.thumbs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .compare > div { display: flex; flex-direction: column; gap: 4px; }
 .thumb { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); aspect-ratio: 3 / 4; display: block; width: 100%; }
@@ -230,6 +230,8 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .rrow .rt { font-size: 12px; color: var(--muted); min-width: 64px; }
 .card > .bar { margin: 2px 0; }
 .stickybar { position: sticky; bottom: -1px; background: var(--surface); padding: 10px 0 4px; display: grid; gap: 8px; border-top: 1px solid var(--line); margin-top: 4px; }
+.lockbox { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 22px 12px; background: var(--bg); border-radius: 12px; }
+.lockbox b { font-size: 15px; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -586,7 +588,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v31';
+const APP_V = 'v32';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -697,6 +699,7 @@ const STARTER_EX = ['Dumbbell bench press', 'Incline dumbbell press', 'Seated ro
 const state = { tab: 'today', date: todayS(), by: {}, calMonth: todayS().slice(0, 7), calSel: null, persisted: false, memory: false, drafts: {} };
 const list = (t) => state.by[t] || [];
 const cfg = () => ({ ...DEFAULTS, ...(list('settings')[0]?.data || {}) });
+const saveCfg = (patch) => { const r = list('settings')[0]; if (r) { r.data = { ...r.data, ...patch }; persist(r); } else create('settings', todayS(), { ...DEFAULTS, ...patch }); };
 const foodMap = () => Object.fromEntries(list('food').map((f) => [f.id, f]));
 const mealsOn = (d) => list('meal').filter((m) => m.date === d);
 const workoutOn = (d) => list('workout').find((w) => w.date === d);
@@ -1822,18 +1825,62 @@ function photoSheet(rec) {
     h('button', { class: 'btn danger', onclick: () => { closeSheet(); drop(rec, 'photo'); } }, 'Delete photo')));
 }
 
+let PHOTO_OPEN = false;
+const toHex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+async function pinHash(pin, saltHex) {
+  const salt = Uint8Array.from(saltHex.match(/../g).map((x) => parseInt(x, 16)));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return toHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, key, 256));
+}
+function pinSheet(mode) { // 'set' | 'unlock' | 'remove'
+  const st = { a: '', b: '' };
+  const inp = (key, label) => field(label, h('input', { type: 'password', inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off', maxlength: '6', oninput: (e) => { st[key] = e.target.value.replace(/\D/g, ''); } }), nid());
+  const body = h('div', { class: 'stack' });
+  if (mode === 'set') {
+    body.append(h('p', { class: 'muted small' }, 'Choose a 4 to 6 digit PIN. Photos stay hidden until you enter it, and lock again when you leave the Body tab or the app. If you forget it, the only way back in is to delete the photos.'),
+      inp('a', 'New PIN'), inp('b', 'Repeat PIN'),
+      h('button', { class: 'btn primary', onclick: async () => {
+        if (!/^\d{4,6}$/.test(st.a)) return toast('PIN must be 4 to 6 digits');
+        if (st.a !== st.b) return toast('The two PINs do not match');
+        const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+        saveCfg({ photoPin: { salt, hash: await pinHash(st.a, salt) } }); PHOTO_OPEN = true; closeSheet(); render(); toast('Photos are now PIN locked');
+      } }, 'Set PIN'));
+  } else {
+    const pr = cfg().photoPin;
+    body.append(inp('a', mode === 'remove' ? 'Enter PIN to remove the lock' : 'PIN'),
+      h('button', { class: 'btn primary', onclick: async () => {
+        if (!pr || (await pinHash(st.a, pr.salt)) !== pr.hash) return toast('Wrong PIN');
+        if (mode === 'remove') { saveCfg({ photoPin: null }); PHOTO_OPEN = false; toast('PIN lock removed'); } else PHOTO_OPEN = true;
+        closeSheet(); render();
+      } }, mode === 'remove' ? 'Remove lock' : 'Unlock'),
+      h('button', { class: 'btn danger', onclick: () => {
+        if (!confirm('Delete ALL progress photos and the PIN? This cannot be undone.')) return;
+        list('photo').forEach((p) => drop(p, 'Photo')); saveCfg({ photoPin: null }); PHOTO_OPEN = false; closeSheet(); render();
+      } }, 'Forgot PIN: delete photos'));
+  }
+  openSheet(mode === 'set' ? 'Set photo PIN' : mode === 'remove' ? 'Remove PIN' : 'Unlock photos', body);
+}
+
 function photosCard() {
   const ps = list('photo').slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const locked = !!cfg().photoPin && !PHOTO_OPEN;
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Choose a progress photo', onchange: async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { const img = await photoResize(f); create('photo', todayS(), { img }); toast('Photo saved on this phone'); render(); } catch { toast('Could not read that photo'); }
   } });
+  const head = h('div', { class: 'row between' }, h('h2', {}, 'Progress photos', ps.length ? h('span', { class: 'count' }, ps.length) : null), h('button', { class: 'btn small primary', onclick: () => file.click() }, '+ Add'));
+  if (locked) return h('div', { class: 'card' }, head, file,
+    h('div', { class: 'lockbox' }, h('b', {}, '🔒 Photos are locked'), h('span', { class: 'muted small' }, ps.length ? `${ps.length} photo${ps.length > 1 ? 's' : ''} hidden` : 'Nothing hidden yet'), h('button', { class: 'btn', onclick: () => pinSheet('unlock') }, 'Unlock with PIN')));
   const thumb = (p) => h('button', { class: 'thumb', 'aria-label': `Open photo from ${dayLabel(p.date)}`, onclick: () => photoSheet(p) }, h('img', { src: p.data.img, alt: '', loading: 'lazy' }), h('span', {}, parseD(p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
-  return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Progress photos', ps.length ? h('span', { class: 'count' }, ps.length) : null), h('button', { class: 'btn small primary', onclick: () => file.click() }, '+ Add')), file,
+  const hasPin = !!cfg().photoPin;
+  return h('div', { class: 'card' }, head, file,
     ps.length > 1 ? h('div', { class: 'compare' }, h('div', {}, h('span', { class: 'wl' }, 'First'), thumb(ps[ps.length - 1])), h('div', {}, h('span', { class: 'wl' }, 'Latest'), thumb(ps[0]))) : null,
     ps.length > 2 ? h('div', { class: 'thumbs' }, ps.slice(1, -1).map(thumb)) : null,
     ps.length ? null : h('p', { class: 'empty' }, 'Take one photo a month in the same light and pose. Photos stay on this phone, never uploaded. They are included in your backups, which makes the backup file larger.'),
-    ps.length ? h('p', { class: 'muted small', style: 'margin:0' }, 'Photos stay on this phone and are included in your backups.') : null);
+    h('div', { class: 'row wrap', style: 'gap:8px' },
+      hasPin ? h('button', { class: 'btn small', onclick: () => { PHOTO_OPEN = false; render(); } }, '🔒 Lock now') : h('button', { class: 'btn small', onclick: () => pinSheet('set') }, '🔒 Set PIN lock'),
+      hasPin ? h('button', { class: 'btn small ghost', onclick: () => pinSheet('remove') }, 'Remove PIN') : null),
+    h('p', { class: 'muted small', style: 'margin:0' }, hasPin ? 'Locks again when you leave this tab or close the app.' : 'Without a PIN, anyone who opens this app can see them.'));
 }
 
 /* A card whose title row opens and closes it. Moves the card's own h2 into the summary. */
@@ -1864,9 +1911,10 @@ async function wake(on) {
   } catch { /* not allowed or not supported */ }
 }
 const wantWake = () => state.tab === 'gym' && !!workoutOn(state.date);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(wantWake()); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (PHOTO_OPEN) { PHOTO_OPEN = false; } } else { wake(wantWake()); if (state.tab === 'body') render(); } });
 function render() {
   const app = document.getElementById('app');
+  if (state.tab !== 'body') PHOTO_OPEN = false;
   const view = { today: renderToday, gym: renderGym, food: renderFood, body: renderBody, review: renderReview }[state.tab]();
   app.replaceChildren(view);
   wake(wantWake());
