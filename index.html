@@ -586,7 +586,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v30';
+const APP_V = 'v31';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -874,7 +874,7 @@ function fastFoodSheet(date) {
   const totals = () => { const t = { kcal: 0, p: 0, c: 0, f: 0 }; for (const [n, k, p, c, f] of FASTFOOD) { const q = st.sel[n] || 0; if (!q) continue; const m = q * st.size; t.kcal += k * m; t.p += p * m; t.c += c * m; t.f += f * m; } return t; };
   function draw() {
     const t = totals(); const picked = FASTFOOD.filter(([n]) => st.sel[n]);
-    body.replaceChildren(
+    body.replaceChildren(...[
       h('p', { class: 'muted small' }, 'Approximate values for a typical serving. Tap items to add them; tap again for more. Portions vary a lot, so treat it as an estimate.'),
       h('div', { class: 'chips' }, FASTFOOD.map(([n]) => h('button', { class: 'chip', 'aria-pressed': String(!!st.sel[n]), onclick: () => { st.sel[n] = (st.sel[n] || 0) + 1; draw(); } }, n + (st.sel[n] > 1 ? ` ×${st.sel[n]}` : '')))),
       picked.length ? h('div', { class: 'list' }, picked.map(([n]) => h('div', { class: 'item' },
@@ -892,7 +892,8 @@ function fastFoodSheet(date) {
         const name = picked.map(([n]) => n.replace(/ \(.*\)$/, '') + (st.sel[n] > 1 ? ` ×${st.sel[n]}` : '')).join(', ');
         create('meal', date, { name, slot: st.slot, quality: st.quality, kcal: Math.round(t.kcal), p: Math.round(t.p), c: Math.round(t.c), f: Math.round(t.f), items: [], est: true }, ['food']);
         closeSheet(); render(); toast('Logged, estimated');
-      } }, 'Add to ' + st.slot.toLowerCase())));
+      } }, 'Add to ' + st.slot.toLowerCase())),
+    ].filter(Boolean));
   }
   draw();
   openSheet('Fast food', body);
@@ -1384,7 +1385,7 @@ function renderFood() {
         h('span', { class: 'muted' }, '›'))) : [h('p', { class: 'empty' }, 'No match. Use Search to add it from common foods.')]));
     };
     q.addEventListener('input', draw); draw();
-    fc.append(foods.length > 6 ? q : null, lst);
+    fc.append(...(foods.length > 6 ? [q] : []), lst);
   }
   root.append(fc);
   return root;
