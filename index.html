@@ -229,6 +229,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .rrow.done .grow { color: var(--muted); text-decoration: line-through; }
 .rrow .rt { font-size: 12px; color: var(--muted); min-width: 64px; }
 .card > .bar { margin: 2px 0; }
+.stickybar { position: sticky; bottom: -1px; background: var(--surface); padding: 10px 0 4px; display: grid; gap: 8px; border-top: 1px solid var(--line); margin-top: 4px; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -585,7 +586,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v29';
+const APP_V = 'v30';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -856,6 +857,47 @@ function rowsEditor(rows, onChange) {
 }
 
 /* ============ Sheets ============ */
+const FASTFOOD = [
+  ['Pizza slice', 285, 12, 36, 10], ['Veg burger', 400, 11, 52, 17], ['French fries (medium)', 380, 4, 48, 19],
+  ['Samosa', 260, 4, 28, 15], ['Vada pav', 290, 7, 42, 11], ['Pav bhaji (plate)', 600, 14, 80, 24],
+  ['Chole bhature (plate)', 650, 17, 80, 30], ['Dabeli', 270, 6, 40, 10], ['Paneer roll', 420, 16, 44, 19],
+  ['Grilled sandwich', 350, 12, 44, 14], ['Hakka noodles (plate)', 520, 12, 80, 17], ['White sauce pasta (plate)', 560, 15, 70, 24],
+  ['Veg momos (6 pcs)', 270, 8, 44, 7], ['Garlic bread (2 pcs)', 250, 6, 32, 11], ['Chips (small pack)', 160, 2, 15, 10],
+  ['Cola (300 ml)', 125, 0, 32, 0], ['Milkshake (regular)', 400, 9, 60, 13], ['Ice cream (cup)', 210, 4, 24, 11],
+  ['Indian sweet (1 piece)', 200, 3, 28, 9],
+];
+const SIZES = [['Small', 0.75], ['Regular', 1], ['Large', 1.4]];
+
+function fastFoodSheet(date) {
+  const st = { sel: {}, size: 1, slot: defaultSlot(), quality: 'junk' };
+  const body = h('div', { class: 'stack' });
+  const totals = () => { const t = { kcal: 0, p: 0, c: 0, f: 0 }; for (const [n, k, p, c, f] of FASTFOOD) { const q = st.sel[n] || 0; if (!q) continue; const m = q * st.size; t.kcal += k * m; t.p += p * m; t.c += c * m; t.f += f * m; } return t; };
+  function draw() {
+    const t = totals(); const picked = FASTFOOD.filter(([n]) => st.sel[n]);
+    body.replaceChildren(
+      h('p', { class: 'muted small' }, 'Approximate values for a typical serving. Tap items to add them; tap again for more. Portions vary a lot, so treat it as an estimate.'),
+      h('div', { class: 'chips' }, FASTFOOD.map(([n]) => h('button', { class: 'chip', 'aria-pressed': String(!!st.sel[n]), onclick: () => { st.sel[n] = (st.sel[n] || 0) + 1; draw(); } }, n + (st.sel[n] > 1 ? ` ×${st.sel[n]}` : '')))),
+      picked.length ? h('div', { class: 'list' }, picked.map(([n]) => h('div', { class: 'item' },
+        h('div', { class: 'grow' }, h('div', { class: 'name' }, n)),
+        h('div', { class: 'row', style: 'gap:6px' },
+          h('button', { class: 'btn small', 'aria-label': 'Less ' + n, onclick: () => { st.sel[n]--; if (st.sel[n] <= 0) delete st.sel[n]; draw(); } }, '−'),
+          h('b', { class: 'num' }, String(st.sel[n])),
+          h('button', { class: 'btn small', 'aria-label': 'More ' + n, onclick: () => { st.sel[n]++; draw(); } }, '+'))))) : null,
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Portion size' }, SIZES.map(([l, v]) => h('button', { 'aria-pressed': String(st.size === v), onclick: () => { st.size = v; draw(); } }, l))),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Meal time' }, SLOTS.slice(0, 4).map((l) => h('button', { 'aria-pressed': String(st.slot === l), onclick: () => { st.slot = l; draw(); } }, l))),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Quality' }, Object.entries(QUAL).map(([k, l]) => h('button', { 'aria-pressed': String(st.quality === k), onclick: () => { st.quality = k; draw(); } }, l))),
+      h('div', { class: 'stickybar' }, h('div', { class: 'row between' }, h('b', { class: 'num' }, `≈ ${kc(t.kcal)} kcal`), h('span', { class: 'muted small num' }, `P ${fmt(t.p)} · C ${fmt(t.c)} · F ${fmt(t.f)} g`)),
+      h('button', { class: 'btn primary', onclick: () => {
+        if (!picked.length) return toast('Pick at least one item');
+        const name = picked.map(([n]) => n.replace(/ \(.*\)$/, '') + (st.sel[n] > 1 ? ` ×${st.sel[n]}` : '')).join(', ');
+        create('meal', date, { name, slot: st.slot, quality: st.quality, kcal: Math.round(t.kcal), p: Math.round(t.p), c: Math.round(t.c), f: Math.round(t.f), items: [], est: true }, ['food']);
+        closeSheet(); render(); toast('Logged, estimated');
+      } }, 'Add to ' + st.slot.toLowerCase())));
+  }
+  draw();
+  openSheet('Fast food', body);
+}
+
 function mealSheet(date, preset) {
   const m = { mode: list('recipe').length ? 'saved' : (list('food').length ? 'ingr' : 'manual'), name: '', slot: defaultSlot(), quality: 'good', est: false, recipeId: '', rows: [{ foodId: '', qty: '', unit: 'g' }], kcal: '', p: '', c: '', f: '', ...preset };
   const body = h('div', { class: 'stack' });
@@ -1090,7 +1132,9 @@ function renderToday() {
   const ckT = checks(date); const SHORT = { meals: 'Meals', protein: 'Protein', gym: 'Gym', physio: 'Physio', steps: 'Steps' };
   const streak = (key) => { let d = todayS(); if (!checks(d)[key]) d = addDays(d, -1); let n = 0; for (let i = 0; i < 400 && checks(d)[key]; i++) { n++; d = addDays(d, -1); } return n; };
   const sMeals = streak('meals'), sProt = streak('protein'), sSteps = streak('steps');
-  const streakTxt = [['logging', sMeals], ['protein', sProt], ['steps', sSteps]].filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}d`).join(' · ');
+  const junkFree = (d) => { const m = mealsOn(d); return m.length > 0 && !m.some((x) => x.data.quality === 'junk'); };
+  const sJunk = (() => { let d = todayS(); if (!mealsOn(d).length) d = addDays(d, -1); let n = 0; for (let i = 0; i < 400 && junkFree(d); i++) { n++; d = addDays(d, -1); } return n; })();
+  const streakTxt = [['logging', sMeals], ['protein', sProt], ['steps', sSteps], ['junk-free', sJunk]].filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}d`).join(' · ');
   root.lastChild.append(
     h('div', { class: 'chkrow', role: 'group', 'aria-label': 'Checks for this day' }, Object.keys(SHORT).map((k) => h('span', { class: 'chk' + (ckT[k] ? ' on' : '') }, h('i', { 'aria-hidden': 'true' }, ckT[k] ? '✓' : ''), SHORT[k], h('span', { class: 'sr' }, ckT[k] ? ' met' : ' not met')))),
     ...(streakTxt ? [h('p', { class: 'muted small', style: 'margin:0' }, `Streaks: ${streakTxt}`)] : []));
@@ -1117,7 +1161,7 @@ function renderToday() {
       } }, `+ ${r.data.name} · ${fmt(ct.p)} g`))) : null,
       dense.length ? h('p', { class: 'muted small', style: 'margin:0' }, 'Or about ' + dense.map(({ f, g }) => `${g} ${f.data.unit === 'ml' ? 'ml' : 'g'} ${f.data.name.toLowerCase()}`).join(' or ') + '.') : null));
   }
-  const mealsCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Meals'), ms.length ? h('span', { class: 'muted small num' }, `${ms.length} logged`) : null));
+  const mealsCard = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Meals'), h('div', { class: 'row', style: 'gap:8px' }, ms.length ? h('span', { class: 'muted small num' }, `${ms.length} logged`) : null, h('button', { class: 'btn small', onclick: () => fastFoodSheet(date) }, '🍔 Fast food'))));
   const yday = mealsOn(addDays(date, -1));
   if (!ms.length && yday.length) mealsCard.append(h('button', { class: 'btn', onclick: () => { yday.forEach((m) => create('meal', date, { ...m.data }, ['food'])); render(); toast('Copied from yesterday'); } }, `↻ Copy yesterday (${yday.length} meal${yday.length > 1 ? 's' : ''})`));
   const lst = h('div', { class: 'slots' });
