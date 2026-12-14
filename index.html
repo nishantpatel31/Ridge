@@ -245,6 +245,13 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .mus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .mgrp { background: var(--good-soft); color: var(--good); font-weight: 700; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; }
 .mrow { display: grid; grid-template-columns: 84px 1fr 26px; gap: 8px; align-items: center; }
+.exhead { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; min-height: 44px; }
+.exname { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.25; }
+.exsum { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.exsum.done { color: var(--good); font-weight: 600; }
+.exchev { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 99px; color: var(--muted); font-size: 16px; flex: none; }
+.exchev.ok { background: var(--good-soft); color: var(--good); font-weight: 700; }
+.exhist { display: grid; gap: 4px; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -601,7 +608,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v38';
+const APP_V = 'v39';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1259,11 +1266,11 @@ function renderToday() {
 function exSessions(name, upTo) {
   return list('workout').filter((w) => w.date <= upTo).sort((a, b) => a.date.localeCompare(b.date)).map((w) => {
     const ex = w.data.exercises.find((e) => e.name === name && e.sets.some((s) => s.reps > 0)); if (!ex) return null;
-    const sets = ex.sets.filter((s) => s.reps > 0); const top = topSet(sets); return { date: w.date, top, vol: sets.reduce((a, x) => a + x.reps * (x.kg || 1), 0) };
+    const sets = ex.sets.filter((s) => s.reps > 0); const top = topSet(sets); return { date: w.date, top, sets, vol: sets.reduce((a, x) => a + x.reps * (x.kg || 1), 0) };
   }).filter(Boolean);
 }
 const REST = { end: 0, el: null, label: null, fill: null, timer: null, doneAt: 0 };
-const restSec = () => { try { return Number(localStorage.getItem('restSec')) || 90; } catch { return 90; } };
+const restSec = () => { try { const v = localStorage.getItem('restSec'); return v === null ? 90 : Number(v); } catch { return 90; } };
 function beep() { try { const A = new (window.AudioContext || window.webkitAudioContext)(); const o = A.createOscillator(), g = A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.2, A.currentTime); o.start(); o.stop(A.currentTime + 0.3); } catch { /* sound not allowed */ } }
 function restEnsure() {
   if (REST.el) return;
@@ -1284,7 +1291,7 @@ function restTick() {
   REST.label.textContent = REST.end ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go!';
   REST.fill.style.width = REST.end ? `${Math.max(0, Math.min(100, ((REST.total - (REST.end - now)) / REST.total) * 100))}%` : '100%';
 }
-function startRest(sec) { restEnsure(); REST.total = (sec || restSec()) * 1000; REST.end = Date.now() + REST.total; REST.doneAt = 0; restTick(); }
+function startRest(sec) { const t = sec || restSec(); if (!(t > 0)) return; restEnsure(); REST.total = t * 1000; REST.end = Date.now() + REST.total; REST.doneAt = 0; restTick(); }
 function spark(vals) {
   const NSV = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(NSV, 'svg'); svg.setAttribute('viewBox', '0 0 100 28'); svg.setAttribute('class', 'mini'); svg.setAttribute('aria-hidden', 'true');
   const mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
@@ -1470,6 +1477,7 @@ function renderGym() {
         h('button', { class: 'btn small ghost', onclick: () => exerciseSheet(date) }, 'Pick exercises myself'),
         h('button', { class: 'btn small ghost', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout'))));
   } else {
+    if (state.openFor !== w.id || (state.openEx != null && !w.data.exercises.some((e) => e.name === state.openEx))) { state.openFor = w.id; state.openEx = w.data.exercises.find((e) => !e.sets.some((q) => q.reps > 0))?.name ?? null; }
     for (const ex of w.data.exercises) {
       const last = lastSession(ex.name, date);
       let hint = 'First time. Kg 0 = bodyweight.';
@@ -1485,14 +1493,26 @@ function renderGym() {
           h('button', { class: 'btn small icon ghost', 'aria-label': `Remove set ${i + 1}`, onclick: () => { ex.sets.splice(i, 1); persist(w); render(); } }, '✕'));
       });
       const mu = muscleOf(ex.name);
-      root.append(h('div', { class: 'card excard' },
-        h('div', { class: 'row between' }, h('h3', {}, ex.name), h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove')),
-        mu ? h('div', { class: 'mus' }, h('span', { class: 'mgrp' }, mu[0]), h('span', {}, mu[1])) : null,
-        h('p', { class: 'muted small' }, hint),
-        plateau ? h('div', { class: 'notice' }, 'No progress in 3 sessions. Try one more rep, a little more weight, or slower reps.') : null,
-        hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Top set over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => x.top.reps + (x.top.kg || 0) / 100)))) : null,
-        grid,
-        h('button', { class: 'btn small', onclick: () => { ex.sets.push({ reps: null, kg: null }); persist(w); render(); } }, '+ Add set')));
+      const fs = (q) => q.kg ? `${q.reps}×${q.kg}` : String(q.reps);
+      const doneSets = ex.sets.filter((q) => q.reps > 0);
+      const open = state.openEx === ex.name;
+      const sum = doneSets.length ? `${doneSets.length} set${doneSets.length > 1 ? 's' : ''} · ${doneSets.map(fs).join('  ')}` : last ? `Last: ${last.sets.map(fs).join('  ')}` : 'First time';
+      const head = h('button', { class: 'exhead', 'aria-expanded': String(open), onclick: () => { state.openEx = open ? null : ex.name; render(); } },
+        h('span', { class: 'grow' }, h('span', { class: 'exname' }, ex.name),
+          h('span', { class: 'exsum' + (doneSets.length ? ' done' : '') }, (mu ? mu[0] + ' · ' : '') + sum)),
+        h('span', { class: 'exchev' + (doneSets.length ? ' ok' : ''), 'aria-hidden': 'true' }, doneSets.length ? '✓' : (open ? '⌃' : '⌄')));
+      const histRows = hist.slice(-3).reverse();
+      root.append(h('div', { class: 'card excard' }, head,
+        ...(open ? [
+          mu ? h('div', { class: 'mus' }, h('span', { class: 'mgrp' }, mu[0]), h('span', {}, mu[1])) : null,
+          h('p', { class: 'muted small' }, hint),
+          plateau ? h('div', { class: 'notice' }, 'No progress in 3 sessions. Try one more rep, a little more weight, or slower reps.') : null,
+          histRows.length ? h('div', { class: 'exhist' }, h('span', { class: 'wl' }, 'Previous sessions'), histRows.map((x) => h('div', { class: 'row between' }, h('span', { class: 'small' }, dayLabel(x.date)), h('span', { class: 'small num' }, x.sets.map(fs).join('  '))))) : null,
+          hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Progress over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => x.top.reps + (x.top.kg || 0) / 100)))) : null,
+          grid,
+          h('div', { class: 'row between' },
+            h('button', { class: 'btn small', onclick: () => { ex.sets.push({ reps: null, kg: null }); persist(w); render(); } }, '+ Add set'),
+            h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove exercise'))] : [])));
     }
     const addIn = h('input', { type: 'text', list: 'exlist', placeholder: 'Add another exercise' });
     root.append(h('div', { class: 'card' }, h('button', { class: 'btn primary', onclick: () => exerciseSheet(date) }, '+ Pick from exercise list'), h('div', { class: 'row' }, addIn, h('button', { class: 'btn', onclick: () => {
@@ -1502,7 +1522,7 @@ function renderGym() {
     const rs = restSec();
     root.append(h('button', { class: 'btn', onclick: () => workoutImportSheet(date) }, 'Paste more exercises'));
     root.append(h('div', { class: 'card' }, h('h2', {}, 'Rest and body'),
-      h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer after each set'), h('div', { class: 'row', style: 'gap:6px' }, [60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n >= 120 ? `${n / 60}m` : `${n}s`)))),
+      h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer'), h('div', { class: 'row', style: 'gap:6px' }, [0, 60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n === 0 ? 'Off' : n >= 120 ? `${n / 60}m` : `${n}s`)))),
       h('span', { class: 'wl' }, 'How did your knees and feet feel?'),
       h('div', { class: 'row' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l)))));
   }
