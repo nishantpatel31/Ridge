@@ -236,6 +236,15 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .startbtn b { font-size: 16px; }
 .startbtn span { font-size: 12px; color: var(--muted); }
 .startbtn:active { background: var(--line); }
+.excard { padding: 12px; gap: 8px; }
+.excard h3 { font-size: 14.5px; line-height: 1.25; margin: 0; }
+.excard .muted.small { font-size: 12px; margin: 0; }
+.excard .sets { grid-template-columns: 22px 1fr 1fr 32px; gap: 4px 8px; }
+.excard .sets input { min-height: 36px; height: 36px; font-size: 14px; padding: 0 10px; }
+.excard .sets .btn.icon { min-height: 32px; min-width: 32px; }
+.mus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.mgrp { background: var(--good-soft); color: var(--good); font-weight: 700; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; }
+.mrow { display: grid; grid-template-columns: 84px 1fr 26px; gap: 8px; align-items: center; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -592,8 +601,8 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v37';
-const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
+const APP_V = 'v38';
+const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
   'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
@@ -1293,6 +1302,50 @@ const EXLIB = {
   'Triceps': ['Triceps pushdown', 'Single-arm dumbbell triceps extension', 'Two-hand dumbbell triceps extension', 'EZ bar triceps extension', 'Close-grip push-ups', 'Bench dips', 'Triceps kickback'],
   'Core': ['Plank', 'Side plank', 'Crunches', 'Leg raises', 'Russian twist', 'Dead bug'],
 };
+const EXMUSCLE = {
+  'Dumbbell bench press, flat': ['Chest', 'Mid chest · front shoulders, triceps'],
+  'Incline dumbbell press': ['Chest', 'Upper chest · front shoulders, triceps'],
+  'Decline dumbbell press': ['Chest', 'Lower chest · triceps'],
+  'Push-ups': ['Chest', 'Chest · front shoulders, triceps, core'],
+  'Dumbbell chest fly': ['Chest', 'Chest stretch · front shoulders'],
+  'Machine chest press': ['Chest', 'Chest · triceps'],
+  'Cable crossover': ['Chest', 'Chest squeeze · front shoulders'],
+  'Lat pulldown': ['Back', 'Lats · biceps, rear shoulders'],
+  'Seated row': ['Back', 'Mid back · lats, biceps'],
+  'Pull-ups': ['Back', 'Lats · biceps, forearms'],
+  'Assisted pull-ups': ['Back', 'Lats · biceps, forearms'],
+  'One-arm dumbbell row': ['Back', 'Lats, mid back · biceps'],
+  'Face pull': ['Shoulders', 'Rear shoulders · upper back'],
+  'Back extension': ['Back', 'Lower back · glutes'],
+  'Dumbbell shoulder press': ['Shoulders', 'Front and side shoulders · triceps'],
+  'Lateral raise': ['Shoulders', 'Side shoulders'],
+  'Front raise': ['Shoulders', 'Front shoulders'],
+  'Rear delt fly': ['Shoulders', 'Rear shoulders · upper back'],
+  'Barbell overhead press': ['Shoulders', 'Shoulders · triceps, upper chest'],
+  'Shrugs': ['Shoulders', 'Upper traps'],
+  'Barbell curl, wide grip': ['Biceps', 'Outer biceps · forearms'],
+  'Barbell curl, medium grip': ['Biceps', 'Biceps · forearms'],
+  'Barbell curl, close grip': ['Biceps', 'Inner biceps · forearms'],
+  'Dumbbell biceps curl': ['Biceps', 'Biceps · forearms'],
+  'Hammer curl': ['Biceps', 'Biceps, forearms'],
+  'Incline dumbbell curl': ['Biceps', 'Biceps stretch'],
+  'EZ bar curl': ['Biceps', 'Biceps · forearms'],
+  'Cable curl': ['Biceps', 'Biceps'],
+  'Triceps pushdown': ['Triceps', 'Triceps'],
+  'Single-arm dumbbell triceps extension': ['Triceps', 'Triceps (long head)'],
+  'Two-hand dumbbell triceps extension': ['Triceps', 'Triceps (long head)'],
+  'EZ bar triceps extension': ['Triceps', 'Triceps'],
+  'Close-grip push-ups': ['Triceps', 'Triceps · chest, front shoulders'],
+  'Bench dips': ['Triceps', 'Triceps · chest, front shoulders'],
+  'Triceps kickback': ['Triceps', 'Triceps'],
+  'Plank': ['Core', 'Abs and deep core'],
+  'Side plank': ['Core', 'Obliques'],
+  'Crunches': ['Core', 'Upper abs'],
+  'Leg raises': ['Core', 'Lower abs · hip flexors'],
+  'Russian twist': ['Core', 'Obliques'],
+  'Dead bug': ['Core', 'Deep core'],
+};
+const muscleOf = (name) => EXMUSCLE[name] || EXMUSCLE[Object.keys(EXMUSCLE).find((k) => k.toLowerCase() === String(name).toLowerCase())] || null;
 const blankSets = () => [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }];
 function exerciseSheet(date) {
   const st = { mode: 'today', q: '' };
@@ -1419,11 +1472,11 @@ function renderGym() {
   } else {
     for (const ex of w.data.exercises) {
       const last = lastSession(ex.name, date);
-      let hint = 'First time logged. Set your starting point.';
+      let hint = 'First time. Kg 0 = bodyweight.';
       if (last) { const top = topSet(last.sets); hint = `Last time (${dayLabel(last.date)}): ${last.sets.map((s) => s.reps).join(', ')} reps${top.kg ? ' at ' + top.kg + ' kg' : ''}. Aim for ${top.reps + 1} reps.`; }
       const hist = exSessions(ex.name, addDays(date, -1)); let plateau = false;
       if (hist.length >= 3) { const l3 = hist.slice(-3); plateau = l3.every((x) => x.top.reps <= l3[0].top.reps && (x.top.kg || 0) <= (l3[0].top.kg || 0)); }
-      const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg (0 = bodyweight)'), h('span', {}));
+      const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg'), h('span', {}));
       ex.sets.forEach((s, i) => {
         const ls = last?.sets[i] || last?.sets[last.sets.length - 1];
         grid.append(h('span', { class: 'n' }, i + 1),
@@ -1431,8 +1484,10 @@ function renderGym() {
           h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', 'aria-label': `${ex.name} set ${i + 1} kg`, placeholder: ls?.kg != null ? String(ls.kg) : 'kg', value: s.kg ?? '', onchange: (e) => { s.kg = num(e.target.value); persist(w); } }),
           h('button', { class: 'btn small icon ghost', 'aria-label': `Remove set ${i + 1}`, onclick: () => { ex.sets.splice(i, 1); persist(w); render(); } }, '✕'));
       });
-      root.append(h('div', { class: 'card' },
+      const mu = muscleOf(ex.name);
+      root.append(h('div', { class: 'card excard' },
         h('div', { class: 'row between' }, h('h3', {}, ex.name), h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove')),
+        mu ? h('div', { class: 'mus' }, h('span', { class: 'mgrp' }, mu[0]), h('span', {}, mu[1])) : null,
         h('p', { class: 'muted small' }, hint),
         plateau ? h('div', { class: 'notice' }, 'No progress in 3 sessions. Try one more rep, a little more weight, or slower reps.') : null,
         hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Top set over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => x.top.reps + (x.top.kg || 0) / 100)))) : null,
@@ -1585,6 +1640,15 @@ function renderReview() {
       area('noteGood', 'One thing that went well', 'For example: trained 3 mornings'),
       area('noteFix', 'One thing to fix next week', 'For example: in bed by 10:30')));
   }
+  { // muscles this week
+    const groups = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Core']; const cnt = Object.fromEntries(groups.map((g) => [g, 0]));
+    const from = addDays(todayS(), -6);
+    for (const wk of list('workout').filter((x) => x.date >= from && x.date <= todayS())) for (const e of wk.data.exercises) { const m = muscleOf(e.name); if (m) cnt[m[0]] += e.sets.filter((q) => q.reps > 0).length; }
+    const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
+    if (tot) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Muscles this week'), h('span', { class: 'muted small num' }, `${tot} sets`)),
+      h('div', { class: 'stack', style: 'gap:8px' }, groups.map((g) => h('div', { class: 'mrow' }, h('span', { class: 'wl' }, g), h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (cnt[g] / 10) * 100)}%` })), h('span', { class: 'small num' }, String(cnt[g]))))),
+      h('p', { class: 'muted small', style: 'margin:0' }, 'The last 7 days. Around 10 or more sets per muscle a week is a common target for building muscle, so use this to spot what is missing.')));
+  }
   // exercise progress
   const names = [...new Set(list('workout').flatMap((w) => w.data.exercises.map((e) => e.name)))];
   const prog = names.map((n) => {
@@ -1696,6 +1760,9 @@ function renderReview() {
   const out = h('textarea', { class: 'out', readonly: true, hidden: true, 'aria-label': 'Backup text' });
   const lb = list('settings')[0]?.data.lastBackup;
   const file = h('input', { type: 'file', accept: '.txt,.ubk,.json,text/plain' });
+  root.append(foldCard('display', h('div', { class: 'card' }, h('h2', {}, 'Text size'),
+    h('p', { class: 'muted small' }, 'Makes everything in the app smaller or larger.'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Text size' }, [['Smaller', 0.85], ['Small', 0.92], ['Normal', 1]].map(([l, v]) => h('button', { 'aria-pressed': String((Number(cfg().zoom) || 1) === v), onclick: () => { saveCfg({ zoom: v }); render(); } }, l)))), `${Math.round((Number(cfg().zoom) || 1) * 100)}%`));
   root.append(foldCard('backup', h('div', { class: 'card' }, h('h2', {}, 'Backup and restore'),
     h('p', { class: 'muted small' }, 'Your log lives only in this browser. A backup is encrypted with your passphrase. A lost passphrase cannot be recovered.'),
     field('Passphrase', pass, nid()),
@@ -2040,6 +2107,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function render() {
   const app = document.getElementById('app');
   if (state.tab !== 'body') PHOTO_OPEN = false;
+  { const z = Number(cfg().zoom) || 1; document.documentElement.style.zoom = String(z); }
   const view = { today: renderToday, gym: renderGym, food: renderFood, body: renderBody, review: renderReview }[state.tab]();
   app.replaceChildren(view);
   wake(wantWake());
