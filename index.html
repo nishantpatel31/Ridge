@@ -608,7 +608,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v40';
+const APP_V = 'v41';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1945,13 +1945,20 @@ function goalSheet(w, hi) {
   const st = { kg: c.goalKg ? String(c.goalKg) : '', date: c.goalDate || '', chest: c.goalChest ? String(c.goalChest) : '', biceps: c.goalBiceps ? String(c.goalBiceps) : '', waist: c.goalWaist ? String(c.goalWaist) : '' };
   const inp = (k, label, extra) => field(label, h('input', extra ? { type: 'date', value: st[k], oninput: (e) => { st[k] = e.target.value; } } : { type: 'number', inputmode: 'decimal', step: '0.1', value: st[k], oninput: (e) => { st[k] = e.target.value; } }), nid());
   const kgIn = inp('kg', 'Target weight (kg)'); const dtIn = inp('date', 'Reach it by', 'date');
+  const chIn = inp('chest', 'Chest (cm)'); const biIn = inp('biceps', 'Biceps (cm)'); const waIn = inp('waist', 'Waist, stay under (cm)');
+  const lastOf = (k) => latestDay(k)?.data[k] || 0;
+  const sugAll = () => {
+    const ch = lastOf('chest'), bi = lastOf('biceps'), wa = lastOf('waist');
+    Object.assign(st, { kg: String(sug.kg), date: sug.date, chest: ch ? String(Math.round(ch + 4)) : st.chest, biceps: bi ? String(Math.round((bi + 1.5) * 2) / 2) : st.biceps, waist: wa ? String(Math.round(wa + 2)) : st.waist });
+    [[kgIn, 'kg'], [dtIn, 'date'], [chIn, 'chest'], [biIn, 'biceps'], [waIn, 'waist']].forEach(([el, k]) => { el.querySelector('input').value = st[k]; });
+  };
   const body = h('div', { class: 'stack' },
     h('p', { class: 'muted small' }, `You are ${fmt(w)} kg now. A steady gain is about 0.5 to 1 kg a month, so most of it is muscle. Faster than that adds mostly fat.`),
-    h('button', { class: 'btn', onclick: () => { st.kg = String(sug.kg); st.date = sug.date; kgIn.querySelector('input').value = st.kg; dtIn.querySelector('input').value = st.date; } }, `Suggest: ${fmt(sug.kg)} kg in 6 months`),
+    h('button', { class: 'btn', onclick: sugAll }, `Suggest goals: ${fmt(sug.kg)} kg in 6 months`),
     kgIn, dtIn,
-    h('p', { class: 'muted small' }, 'Optional body goals, in cm. Waist is a limit you want to stay under.'),
-    h('div', { class: 'two' }, inp('chest', 'Chest (cm)'), inp('biceps', 'Biceps (cm)')),
-    inp('waist', 'Waist, stay under (cm)'),
+    h('p', { class: 'muted small' }, 'Optional body goals, in cm. Suggest adds about 4 cm to chest, 1.5 cm to biceps, and a waist limit 2 cm above today. Waist is a limit you want to stay under.'),
+    h('div', { class: 'two' }, chIn, biIn),
+    waIn,
     h('button', { class: 'btn primary', onclick: () => {
       const kg = Number(st.kg) || 0;
       if (kg && (kg < 30 || kg > 200)) return toast('Check the target weight');
