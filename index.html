@@ -608,7 +608,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v39';
+const APP_V = 'v40';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1939,6 +1939,65 @@ function sleepCard() {
     : h('p', { class: 'empty' }, 'No sleep logged yet. Use Bed now and I am up on the Today page, or tap + Log to add last night.'));
 }
 
+function goalSheet(w, hi) {
+  const c = cfg();
+  const sug = { kg: Math.min(Math.round((w + 5) * 2) / 2, Math.round(hi * 2) / 2), date: addDays(todayS(), 182) };
+  const st = { kg: c.goalKg ? String(c.goalKg) : '', date: c.goalDate || '', chest: c.goalChest ? String(c.goalChest) : '', biceps: c.goalBiceps ? String(c.goalBiceps) : '', waist: c.goalWaist ? String(c.goalWaist) : '' };
+  const inp = (k, label, extra) => field(label, h('input', extra ? { type: 'date', value: st[k], oninput: (e) => { st[k] = e.target.value; } } : { type: 'number', inputmode: 'decimal', step: '0.1', value: st[k], oninput: (e) => { st[k] = e.target.value; } }), nid());
+  const kgIn = inp('kg', 'Target weight (kg)'); const dtIn = inp('date', 'Reach it by', 'date');
+  const body = h('div', { class: 'stack' },
+    h('p', { class: 'muted small' }, `You are ${fmt(w)} kg now. A steady gain is about 0.5 to 1 kg a month, so most of it is muscle. Faster than that adds mostly fat.`),
+    h('button', { class: 'btn', onclick: () => { st.kg = String(sug.kg); st.date = sug.date; kgIn.querySelector('input').value = st.kg; dtIn.querySelector('input').value = st.date; } }, `Suggest: ${fmt(sug.kg)} kg in 6 months`),
+    kgIn, dtIn,
+    h('p', { class: 'muted small' }, 'Optional body goals, in cm. Waist is a limit you want to stay under.'),
+    h('div', { class: 'two' }, inp('chest', 'Chest (cm)'), inp('biceps', 'Biceps (cm)')),
+    inp('waist', 'Waist, stay under (cm)'),
+    h('button', { class: 'btn primary', onclick: () => {
+      const kg = Number(st.kg) || 0;
+      if (kg && (kg < 30 || kg > 200)) return toast('Check the target weight');
+      if (kg && !st.date) return toast('Pick a date to reach it by');
+      if (kg && st.date <= todayS()) return toast('Pick a date in the future');
+      const keepStart = c.goalKg && c.goalStartKg && Number(c.goalKg) === kg;
+      saveCfg({ goalKg: kg || null, goalDate: kg ? st.date : null, goalStartKg: kg ? (keepStart ? c.goalStartKg : w) : null, goalStartDate: kg ? (keepStart ? c.goalStartDate : todayS()) : null, goalChest: Number(st.chest) || null, goalBiceps: Number(st.biceps) || null, goalWaist: Number(st.waist) || null });
+      closeSheet(); render(); toast('Goals saved');
+    } }, 'Save goals'),
+    (c.goalKg || c.goalChest || c.goalBiceps || c.goalWaist) ? h('button', { class: 'btn danger', onclick: () => { saveCfg({ goalKg: null, goalDate: null, goalStartKg: null, goalStartDate: null, goalChest: null, goalBiceps: null, goalWaist: null }); closeSheet(); render(); } }, 'Clear all goals') : null);
+  openSheet('Your goals', body);
+}
+function goalsCard(wl, w, hi) {
+  const c = cfg(); const hasW = Number(c.goalKg) > 0; const other = ['goalChest', 'goalBiceps', 'goalWaist'].some((k) => Number(c[k]) > 0);
+  const card = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Goals'), h('button', { class: 'btn small', onclick: () => goalSheet(w, hi) }, hasW || other ? 'Edit' : 'Set goals')));
+  if (!hasW && !other) return card.append(h('p', { class: 'empty' }, `You are ${fmt(w)} kg. Set a target weight and a date, and this shows whether you are on pace. For muscle gain, about 0.5 to 1 kg a month is a good steady rate.`)) || card;
+  if (hasW) {
+    const goal = Number(c.goalKg), start = Number(c.goalStartKg) || w, total = goal - start;
+    const pct = total ? Math.max(0, Math.min(100, ((w - start) / total) * 100)) : 100;
+    const left = goal - w; const wks = Math.max(0.1, (parseD(c.goalDate) - parseD(todayS())) / (7 * 864e5));
+    const need = left / wks;
+    const win = wl.filter((r) => r.date >= addDays(todayS(), -28));
+    let pace = null;
+    if (win.length >= 3) { const a = win.slice(0, Math.min(3, win.length)), b = win.slice(-Math.min(3, win.length)); const avg = (x) => x.reduce((q, r) => q + r.data.weight, 0) / x.length; const days = (parseD(b[b.length - 1].date) - parseD(a[0].date)) / 864e5; if (days >= 7) pace = ((avg(b) - avg(a)) / days) * 7; }
+    const gaining = goal > start;
+    let msg;
+    if (gaining ? left <= 0 : left >= 0) msg = 'Goal reached. Time to set the next one.';
+    else if (pace == null) msg = `You need about ${fmt(Math.abs(need) * 4.3)} kg a month. Log your weight weekly to see your pace.`;
+    else { const onPace = gaining ? pace >= need * 0.8 : pace <= need * 0.8; msg = `Needed: ${fmt(Math.abs(need) * 4.3)} kg a month. Your last weeks: ${pace >= 0 ? '+' : ''}${fmt(pace * 4.3)} kg a month. ` + (onPace ? 'On pace.' : gaining ? 'Behind. Eat a little more and keep training.' : 'Slower than needed.'); }
+    card.append(h('div', { class: 'row between', style: 'align-items:flex-end' }, h('div', {}, h('span', { class: 'eyebrow' }, 'Weight goal'), h('div', { class: 'huge num' }, fmt(w), h('span', { class: 'muted' }, ` → ${fmt(goal)} kg`))), h('div', { class: 'muted small', style: 'text-align:right' }, `${Math.abs(left) < 0.05 ? 'done' : fmt(Math.abs(left)) + ' kg to go'}`, h('br'), `by ${dayLabel(c.goalDate)}`)),
+      h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })),
+      h('p', { class: 'small', style: 'margin:0' }, msg),
+      ...(gaining && need * 4.3 > 1.5 && left > 0 ? [h('p', { class: 'muted small', style: 'margin:0' }, 'That is a fast pace for muscle gain. Much of it would be fat. A later date is steadier.')] : []));
+  }
+  if (other) {
+    const rows = [['Chest', 'goalChest', 'chest', 1], ['Biceps', 'goalBiceps', 'biceps', 1], ['Waist', 'goalWaist', 'waist', -1]].filter(([, k]) => Number(c[k]) > 0).map(([l, k, f, dir]) => {
+      const cur = latestDay(f)?.data[f]; const t = Number(c[k]);
+      const sub = cur == null ? 'not measured yet' : (dir > 0 ? (cur >= t ? 'reached' : `${fmt(t - cur)} cm to go`) : (cur <= t ? 'within limit' : `${fmt(cur - t)} cm over`));
+      return h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, l + (dir < 0 ? ' (stay under)' : '')), h('div', { class: 'sub' }, sub)), h('div', { class: 'num', style: 'font-weight:700' }, `${cur == null ? '–' : fmt(cur)} → ${fmt(t)} cm`));
+    });
+    card.append(h('div', { class: 'list' }, rows));
+  }
+  card.append(h('p', { class: 'muted small', style: 'margin:0' }, 'Calories, protein, steps, water and sleep targets are under Review, Daily targets.'));
+  return card;
+}
+
 function renderBody() {
   const c = cfg(); const ht = num(c.heightCm); const hm = ht > 50 ? ht / 100 : 0;
   const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Body'), h('button', { class: 'btn small primary', onclick: bodySheet }, '+ Update')));
@@ -1962,6 +2021,7 @@ function renderBody() {
         h('p', { class: 'muted small' }, 'South Asian cut-offs. BMI cannot tell muscle from fat, so it can read high as you gain muscle.'));
     } else hero.append(h('p', { class: 'empty' }, 'Add your height to see BMI.'), h('button', { class: 'btn small', onclick: bodySheet }, 'Add height'));
     root.append(hero);
+    root.append(goalsCard(wl, w, hm ? 22.9 * hm * hm : w + 8));
 
     if (bmi) {
       const est = bodyFatEstimates(w, bmi, c);
