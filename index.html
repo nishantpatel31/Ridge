@@ -116,7 +116,7 @@ input[type="file"] { padding: 9px 12px; }
 .meter .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .meter .big { font-size: 20px; font-weight: 700; }
 .meter .big .small { font-weight: 500; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .quick { display: flex; flex-direction: column; gap: 8px; }
 .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
 .bar > i { display: block; height: 100%; width: var(--w, 0%); background: var(--accent); border-radius: 99px; transition: width var(--motion); }
@@ -232,6 +232,10 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .stickybar { position: sticky; bottom: -1px; background: var(--surface); padding: 10px 0 4px; display: grid; gap: 8px; border-top: 1px solid var(--line); margin-top: 4px; }
 .lockbox { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 22px 12px; background: var(--bg); border-radius: 12px; }
 .lockbox b { font-size: 15px; }
+.startbtn { display: grid; gap: 4px; text-align: left; padding: 14px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-height: 78px; cursor: pointer; align-content: start; }
+.startbtn b { font-size: 16px; }
+.startbtn span { font-size: 12px; color: var(--muted); }
+.startbtn:active { background: var(--line); }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -588,7 +592,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v35';
+const APP_V = 'v36';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -693,7 +697,7 @@ const STARTER_FOODS = [
   { name: 'Rice, cooked', unit: 'g', kcal: 130, p: 2.7, c: 28, f: 0.3 },
   { name: 'Dal, cooked', unit: 'g', kcal: 100, p: 6, c: 15, f: 2 },
 ];
-const STARTER_EX = ['Dumbbell bench press', 'Incline dumbbell press', 'Seated row', 'Lat pulldown', 'Shoulder press', 'Biceps curl', 'Triceps pushdown', 'Plank'];
+const STARTER_EX = ['Dumbbell bench press, flat', 'Incline dumbbell press', 'Lat pulldown', 'Seated row', 'Dumbbell shoulder press', 'Barbell curl, medium grip', 'Two-hand dumbbell triceps extension', 'Plank'];
 
 /* ============ State and data ============ */
 const state = { tab: 'today', date: todayS(), by: {}, calMonth: todayS().slice(0, 7), calSel: null, persisted: false, memory: false, drafts: {} };
@@ -1311,11 +1315,47 @@ function exerciseSheet(date) {
   }
   const own = h('input', { type: 'text', placeholder: 'Not listed? Type your own', 'aria-label': 'Your own exercise' });
   head.append(
-    h('div', { class: 'seg', role: 'group', 'aria-label': 'Where to add' }, [['today', "Today's workout"], ['plan', 'My plan']].map(([k, l]) => h('button', { 'aria-pressed': String(st.mode === k), onclick: (e) => { st.mode = k; head.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); drawList(); } }, l))),
-    h('p', { class: 'muted small' }, 'Tap exercises to add them. "My plan" is your usual list that Start workout copies.'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Where to add' }, [['today', "Today's workout"], ['plan', 'Full body list']].map(([k, l]) => h('button', { 'aria-pressed': String(st.mode === k), onclick: (e) => { st.mode = k; head.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); drawList(); } }, l))),
+    h('p', { class: 'muted small' }, 'Tap exercises to add them. "Full body list" is what the Full body button starts with.'),
     h('input', { type: 'search', placeholder: 'Filter, e.g. triceps or incline', 'aria-label': 'Filter exercises', oninput: (e) => { st.q = e.target.value; drawList(); } }));
   drawList();
   openSheet('Exercise library', h('div', { class: 'stack' }, head, box, h('div', { class: 'row' }, own, h('button', { class: 'btn', onclick: () => { const n = own.value.trim(); if (!n) return; add(n); own.value = ''; } }, 'Add'))));
+}
+
+const FULL_DEFAULT = ['Dumbbell bench press, flat', 'Incline dumbbell press', 'Lat pulldown', 'Seated row', 'Dumbbell shoulder press', 'Barbell curl, medium grip', 'Two-hand dumbbell triceps extension', 'Plank'];
+const PART_DEFAULT = {
+  'Chest': ['Dumbbell bench press, flat', 'Incline dumbbell press', 'Decline dumbbell press'],
+  'Back': ['Lat pulldown', 'Seated row', 'One-arm dumbbell row'],
+  'Shoulders': ['Dumbbell shoulder press', 'Lateral raise', 'Rear delt fly'],
+  'Biceps': ['Barbell curl, medium grip', 'Hammer curl', 'Incline dumbbell curl'],
+  'Triceps': ['Two-hand dumbbell triceps extension', 'Single-arm dumbbell triceps extension', 'EZ bar triceps extension'],
+  'Core': ['Plank', 'Crunches', 'Leg raises'],
+};
+function startWorkout(date, names, label) {
+  create('workout', date, { exercises: names.map((n) => ({ name: n, sets: blankSets() })), label }, ['gym']);
+  render();
+}
+function startFullBody(date) {
+  if (!planNames().length) FULL_DEFAULT.forEach((n) => create('exercise', todayS(), { name: n }));
+  startWorkout(date, planNames(), 'Full body');
+}
+function bodyPartSheet(date) {
+  const sel = new Set();
+  const body = h('div', { class: 'stack' });
+  function draw() {
+    const parts = Object.keys(PART_DEFAULT).filter((p) => sel.has(p));
+    body.replaceChildren(
+      h('p', { class: 'muted small' }, 'Pick one or two body parts for today. Each gives you 3 standard exercises, and you can remove or add more after.'),
+      h('div', { class: 'chips' }, Object.keys(PART_DEFAULT).map((p) => h('button', { class: 'chip', 'aria-pressed': String(sel.has(p)), onclick: () => { sel.has(p) ? sel.delete(p) : sel.add(p); draw(); } }, p))),
+      ...(parts.length ? [h('div', { class: 'list' }, parts.map((p) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, p), h('div', { class: 'sub' }, PART_DEFAULT[p].join(' · ')))))) ] : []),
+      h('button', { class: 'btn primary', onclick: () => {
+        if (!parts.length) return toast('Pick at least one body part');
+        const names = [...new Set(parts.flatMap((p) => PART_DEFAULT[p]))];
+        closeSheet(); startWorkout(date, names, parts.join(' + '));
+      } }, parts.length ? 'Start ' + parts.join(' + ') : 'Start workout'));
+  }
+  draw();
+  openSheet('Body part day', body);
 }
 
 function parseWorkout(text) {
@@ -1356,14 +1396,14 @@ function renderGym() {
   const dl = h('datalist', { id: 'exlist' }, [...new Set([...planNames(), ...STARTER_EX, ...Object.values(EXLIB).flat()])].map((n) => h('option', { value: n })));
   root.append(dl);
   if (!w) {
-    root.append(h('div', { class: 'card' }, h('h2', {}, 'Workout'),
-      h('p', { class: 'empty' }, planNames().length ? 'No workout logged for this day.' : 'Add your exercises in the plan below, then start.'),
-      h('button', { class: 'btn primary', disabled: !planNames().length, onclick: () => {
-        create('workout', date, { exercises: planNames().map((n) => ({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] })) }, ['gym']);
-        render();
-      } }, 'Start workout'),
-      h('button', { class: 'btn', onclick: () => exerciseSheet(date) }, 'Pick exercises from the list'),
-      h('button', { class: 'btn small ghost', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout')));
+    root.append(h('div', { class: 'card' }, h('h2', {}, 'Start today\'s workout'),
+      h('p', { class: 'muted small', style: 'margin:0' }, 'Pick a style. The exercises are filled in for you, and you only enter reps and weight.'),
+      h('div', { class: 'two' },
+        h('button', { class: 'startbtn', onclick: () => startFullBody(date) }, h('b', {}, 'Full body'), h('span', {}, planNames().length ? `${planNames().length} exercises from your list` : '8 standard exercises')),
+        h('button', { class: 'startbtn', onclick: () => bodyPartSheet(date) }, h('b', {}, 'Body part'), h('span', {}, 'Chest, back, arms...'))),
+      h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
+        h('button', { class: 'btn small ghost', onclick: () => exerciseSheet(date) }, 'Pick exercises myself'),
+        h('button', { class: 'btn small ghost', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout'))));
   } else {
     for (const ex of w.data.exercises) {
       const last = lastSession(ex.name, date);
@@ -1404,7 +1444,7 @@ function renderGym() {
     h('div', { class: 'list' }, past.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(x.date)), h('div', { class: 'sub' }, (() => { const n = x.data.exercises.filter((e) => e.sets.some((q) => q.reps > 0)).length; return `${n} exercise${n === 1 ? '' : 's'}`; })())),
       x.data.feel ? h('span', { class: 'pill ' + (x.data.feel === 'good' ? 'good' : x.data.feel === 'tight' ? 'ok' : 'junk') }, { good: 'Fine', tight: 'Tight', pain: 'Pain' }[x.data.feel]) : h('span', { class: 'muted small' }, 'no note'))))));
 
-  const planCard = h('div', { class: 'card' }, h('h2', {}, 'Plan'), h('p', { class: 'muted small' }, 'Your usual exercises. Starting a workout copies this list. Change it whenever you move to a day-wise split.'));
+  const planCard = h('div', { class: 'card' }, h('h2', {}, 'Full body list'), h('p', { class: 'muted small' }, 'What the Full body button starts with. Change it to suit you; Body part days use their own standard lists.'));
   const pl = list('exercise');
   if (pl.length) planCard.append(h('div', { class: 'list' }, pl.map((e) => h('div', { class: 'item' }, h('div', { class: 'grow name' }, e.data.name), h('button', { class: 'btn small icon ghost', 'aria-label': 'Remove ' + e.data.name, onclick: () => drop(e, e.data.name) }, '✕')))));
   const pIn = h('input', { type: 'text', list: 'exlist', placeholder: 'New exercise' });
