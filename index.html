@@ -588,7 +588,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v33';
+const APP_V = 'v34';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1281,6 +1281,37 @@ function spark(vals) {
   return svg;
 }
 
+function parseWorkout(text) {
+  const exercises = []; let skipped = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^[\s\-\*•\d.)]+(?=[A-Za-z])/, '').trim(); if (!line) continue;
+    const i = line.lastIndexOf(':'); if (i < 1) { skipped++; continue; }
+    const name = line.slice(0, i).trim(); const sets = [];
+    for (const tok of line.slice(i + 1).split(/[,;]/)) {
+      const t = tok.trim(); if (!t) continue;
+      const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:[x×@]\s*(\d+(?:\.\d+)?)\s*(?:kg)?)?$/i);
+      if (m) sets.push({ reps: Number(m[1]), kg: m[2] != null ? Number(m[2]) : null });
+    }
+    if (name && sets.length) exercises.push({ name, sets }); else skipped++;
+  }
+  return { exercises, skipped };
+}
+function workoutImportSheet(date) {
+  let txt = '';
+  const body = h('div', { class: 'stack' },
+    h('p', { class: 'muted small' }, `Adds to ${dayLabel(date)}. One exercise per line: name, a colon, then each set as reps x kg. Leave the kg off when there is no weight, e.g. "Pull ups: 8, 7, 6". An exercise with the same name that day is replaced.`),
+    h('textarea', { rows: 10, placeholder: 'Barbell curl: 12x20, 12x20, 12x20\nIncline dumbbell press: 15x2.5', 'aria-label': 'Workout text', oninput: (e) => { txt = e.target.value; } }, ''),
+    h('button', { class: 'btn primary', onclick: () => {
+      const { exercises, skipped } = parseWorkout(txt);
+      if (!exercises.length) return toast('Nothing readable. Use: name: 12x20, 12x20');
+      let w = workoutOn(date);
+      if (!w) w = create('workout', date, { exercises: [] }, ['gym']);
+      for (const ex of exercises) { const at = w.data.exercises.findIndex((e) => e.name.toLowerCase() === ex.name.toLowerCase()); if (at >= 0) w.data.exercises[at] = ex; else w.data.exercises.push(ex); }
+      persist(w); closeSheet(); render(); toast(`Added ${exercises.length} exercise${exercises.length > 1 ? 's' : ''}` + (skipped ? `, skipped ${skipped} line${skipped > 1 ? 's' : ''}` : ''));
+    } }, 'Add to workout'));
+  openSheet('Paste workout', body);
+}
+
 function renderGym() {
   const date = state.date; const w = workoutOn(date);
   const root = h('div', { class: 'stack' }, dateNav());
@@ -1293,7 +1324,8 @@ function renderGym() {
       h('button', { class: 'btn primary', disabled: !planNames().length, onclick: () => {
         create('workout', date, { exercises: planNames().map((n) => ({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] })) }, ['gym']);
         render();
-      } }, 'Start workout')));
+      } }, 'Start workout'),
+      h('button', { class: 'btn', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout')));
   } else {
     for (const ex of w.data.exercises) {
       const last = lastSession(ex.name, date);
@@ -1323,6 +1355,7 @@ function renderGym() {
       w.data.exercises.push({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] }); persist(w); render();
     } }, 'Add'))));
     const rs = restSec();
+    root.append(h('button', { class: 'btn', onclick: () => workoutImportSheet(date) }, 'Paste more exercises'));
     root.append(h('div', { class: 'card' }, h('h2', {}, 'Rest and body'),
       h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer after each set'), h('div', { class: 'row', style: 'gap:6px' }, [60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n >= 120 ? `${n / 60}m` : `${n}s`)))),
       h('span', { class: 'wl' }, 'How did your knees and feet feel?'),
