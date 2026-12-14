@@ -592,7 +592,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v36';
+const APP_V = 'v37';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1340,19 +1340,21 @@ function startFullBody(date) {
   startWorkout(date, planNames(), 'Full body');
 }
 function bodyPartSheet(date) {
-  const sel = new Set();
+  const picked = new Map(); // part -> Set of exercise names
   const body = h('div', { class: 'stack' });
   function draw() {
-    const parts = Object.keys(PART_DEFAULT).filter((p) => sel.has(p));
+    const parts = Object.keys(PART_DEFAULT).filter((p) => picked.has(p));
+    const total = parts.reduce((n, p) => n + picked.get(p).size, 0);
     body.replaceChildren(
-      h('p', { class: 'muted small' }, 'Pick one or two body parts for today. Each gives you 3 standard exercises, and you can remove or add more after.'),
-      h('div', { class: 'chips' }, Object.keys(PART_DEFAULT).map((p) => h('button', { class: 'chip', 'aria-pressed': String(sel.has(p)), onclick: () => { sel.has(p) ? sel.delete(p) : sel.add(p); draw(); } }, p))),
-      ...(parts.length ? [h('div', { class: 'list' }, parts.map((p) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, p), h('div', { class: 'sub' }, PART_DEFAULT[p].join(' · ')))))) ] : []),
+      h('p', { class: 'muted small' }, 'Pick any mix of body parts, like Chest + Biceps today and Shoulders + Biceps tomorrow. The usual exercises are ticked; tap to untick or tick others.'),
+      h('div', { class: 'chips' }, Object.keys(PART_DEFAULT).map((p) => h('button', { class: 'chip', 'aria-pressed': String(picked.has(p)), onclick: () => { picked.has(p) ? picked.delete(p) : picked.set(p, new Set(PART_DEFAULT[p])); draw(); } }, p))),
+      ...parts.map((p) => h('div', { class: 'stack', style: 'gap:6px' }, h('span', { class: 'wl' }, p),
+        h('div', { class: 'chips' }, EXLIB[p].map((n) => h('button', { class: 'chip', 'aria-pressed': String(picked.get(p).has(n)), onclick: () => { const st = picked.get(p); st.has(n) ? st.delete(n) : st.add(n); draw(); } }, (picked.get(p).has(n) ? '✓ ' : '') + n))))),
       h('button', { class: 'btn primary', onclick: () => {
-        if (!parts.length) return toast('Pick at least one body part');
-        const names = [...new Set(parts.flatMap((p) => PART_DEFAULT[p]))];
+        const names = [...new Set(parts.flatMap((p) => [...picked.get(p)]))];
+        if (!names.length) return toast('Pick at least one exercise');
         closeSheet(); startWorkout(date, names, parts.join(' + '));
-      } }, parts.length ? 'Start ' + parts.join(' + ') : 'Start workout'));
+      } }, parts.length ? `Start ${parts.join(' + ')} (${total})` : 'Start workout'));
   }
   draw();
   openSheet('Body part day', body);
@@ -1401,6 +1403,16 @@ function renderGym() {
       h('div', { class: 'two' },
         h('button', { class: 'startbtn', onclick: () => startFullBody(date) }, h('b', {}, 'Full body'), h('span', {}, planNames().length ? `${planNames().length} exercises from your list` : '8 standard exercises')),
         h('button', { class: 'startbtn', onclick: () => bodyPartSheet(date) }, h('b', {}, 'Body part'), h('span', {}, 'Chest, back, arms...'))),
+      ...(() => {
+        const seen = new Set(); const out = [];
+        for (const x of list('workout').filter((q) => gymDone(q) && q.date < date).sort((p, q) => q.date.localeCompare(p.date))) {
+          const names = x.data.exercises.filter((e) => e.sets.some((t) => t.reps > 0)).map((e) => e.name); if (!names.length) continue;
+          const key = names.slice().sort().join('|'); if (seen.has(key)) continue; seen.add(key);
+          out.push([x.data.label || names.slice(0, 2).join(', ') + (names.length > 2 ? '...' : ''), x.date, names, x.data.label || '']);
+          if (out.length >= 4) break;
+        }
+        return out.length ? [h('span', { class: 'wl' }, 'Repeat a past session'), h('div', { class: 'chips' }, out.map(([l, d, names, lab]) => h('button', { class: 'chip', onclick: () => startWorkout(date, names, lab) }, `${l} · ${parseD(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`)))] : [];
+      })(),
       h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
         h('button', { class: 'btn small ghost', onclick: () => exerciseSheet(date) }, 'Pick exercises myself'),
         h('button', { class: 'btn small ghost', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout'))));
@@ -1441,7 +1453,7 @@ function renderGym() {
   }
   const past = list('workout').filter((x) => gymDone(x)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   if (past.length) root.append(h('div', { class: 'card' }, h('h2', {}, 'Recent sessions'),
-    h('div', { class: 'list' }, past.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(x.date)), h('div', { class: 'sub' }, (() => { const n = x.data.exercises.filter((e) => e.sets.some((q) => q.reps > 0)).length; return `${n} exercise${n === 1 ? '' : 's'}`; })())),
+    h('div', { class: 'list' }, past.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(x.date) + (x.data.label ? ' · ' + x.data.label : '')), h('div', { class: 'sub' }, (() => { const n = x.data.exercises.filter((e) => e.sets.some((q) => q.reps > 0)).length; return `${n} exercise${n === 1 ? '' : 's'}`; })())),
       x.data.feel ? h('span', { class: 'pill ' + (x.data.feel === 'good' ? 'good' : x.data.feel === 'tight' ? 'ok' : 'junk') }, { good: 'Fine', tight: 'Tight', pain: 'Pain' }[x.data.feel]) : h('span', { class: 'muted small' }, 'no note'))))));
 
   const planCard = h('div', { class: 'card' }, h('h2', {}, 'Full body list'), h('p', { class: 'muted small' }, 'What the Full body button starts with. Change it to suit you; Body part days use their own standard lists.'));
