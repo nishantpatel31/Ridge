@@ -588,7 +588,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v34';
+const APP_V = 'v35';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1281,6 +1281,43 @@ function spark(vals) {
   return svg;
 }
 
+const EXLIB = {
+  'Chest': ['Dumbbell bench press, flat', 'Incline dumbbell press', 'Decline dumbbell press', 'Push-ups', 'Dumbbell chest fly', 'Machine chest press', 'Cable crossover'],
+  'Back': ['Lat pulldown', 'Seated row', 'Pull-ups', 'Assisted pull-ups', 'One-arm dumbbell row', 'Face pull', 'Back extension'],
+  'Shoulders': ['Dumbbell shoulder press', 'Lateral raise', 'Front raise', 'Rear delt fly', 'Barbell overhead press', 'Shrugs'],
+  'Biceps': ['Barbell curl, wide grip', 'Barbell curl, medium grip', 'Barbell curl, close grip', 'Dumbbell biceps curl', 'Hammer curl', 'Incline dumbbell curl', 'EZ bar curl', 'Cable curl'],
+  'Triceps': ['Triceps pushdown', 'Single-arm dumbbell triceps extension', 'Two-hand dumbbell triceps extension', 'EZ bar triceps extension', 'Close-grip push-ups', 'Bench dips', 'Triceps kickback'],
+  'Core': ['Plank', 'Side plank', 'Crunches', 'Leg raises', 'Russian twist', 'Dead bug'],
+};
+const blankSets = () => [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }];
+function exerciseSheet(date) {
+  const st = { mode: 'today', q: '' };
+  const head = h('div', { class: 'stack' }); const box = h('div', { class: 'stack' });
+  const have = () => new Set((st.mode === 'plan' ? planNames() : (workoutOn(date)?.data.exercises || []).map((e) => e.name)).map((n) => n.toLowerCase()));
+  const add = (name) => {
+    if (have().has(name.toLowerCase())) return;
+    if (st.mode === 'plan') create('exercise', todayS(), { name });
+    else { const w = workoutOn(date) || create('workout', date, { exercises: [] }, ['gym']); w.data.exercises.push({ name, sets: blankSets() }); persist(w); }
+    render(); drawList(); toast('Added ' + name);
+  };
+  function drawList() {
+    const hv = have(); const q = st.q.trim().toLowerCase(); const parts = [];
+    for (const [g, names] of Object.entries(EXLIB)) {
+      const m = names.filter((n) => !q || n.toLowerCase().includes(q) || g.toLowerCase().includes(q)); if (!m.length) continue;
+      parts.push(h('div', { class: 'stack', style: 'gap:6px' }, h('span', { class: 'wl' }, g), h('div', { class: 'chips' }, m.map((n) => h('button', { class: 'chip', 'aria-pressed': String(hv.has(n.toLowerCase())), onclick: () => add(n) }, (hv.has(n.toLowerCase()) ? '✓ ' : '+ ') + n)))));
+    }
+    if (!parts.length) parts.push(h('p', { class: 'empty' }, 'Nothing matches. Add it as your own below.'));
+    box.replaceChildren(...parts);
+  }
+  const own = h('input', { type: 'text', placeholder: 'Not listed? Type your own', 'aria-label': 'Your own exercise' });
+  head.append(
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Where to add' }, [['today', "Today's workout"], ['plan', 'My plan']].map(([k, l]) => h('button', { 'aria-pressed': String(st.mode === k), onclick: (e) => { st.mode = k; head.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); drawList(); } }, l))),
+    h('p', { class: 'muted small' }, 'Tap exercises to add them. "My plan" is your usual list that Start workout copies.'),
+    h('input', { type: 'search', placeholder: 'Filter, e.g. triceps or incline', 'aria-label': 'Filter exercises', oninput: (e) => { st.q = e.target.value; drawList(); } }));
+  drawList();
+  openSheet('Exercise library', h('div', { class: 'stack' }, head, box, h('div', { class: 'row' }, own, h('button', { class: 'btn', onclick: () => { const n = own.value.trim(); if (!n) return; add(n); own.value = ''; } }, 'Add'))));
+}
+
 function parseWorkout(text) {
   const exercises = []; let skipped = 0;
   for (const raw of text.split(/\r?\n/)) {
@@ -1316,7 +1353,7 @@ function renderGym() {
   const date = state.date; const w = workoutOn(date);
   const root = h('div', { class: 'stack' }, dateNav());
   { const adv = sleepAdvice(dayRec(date)?.data.sleepH, cfg()); if (adv) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep check'), h('span', { class: 'pill ' + adv.k }, adv.head)), h('p', { class: 'muted small', style: 'margin:0' }, adv.body))); }
-  const dl = h('datalist', { id: 'exlist' }, [...new Set([...planNames(), ...STARTER_EX])].map((n) => h('option', { value: n })));
+  const dl = h('datalist', { id: 'exlist' }, [...new Set([...planNames(), ...STARTER_EX, ...Object.values(EXLIB).flat()])].map((n) => h('option', { value: n })));
   root.append(dl);
   if (!w) {
     root.append(h('div', { class: 'card' }, h('h2', {}, 'Workout'),
@@ -1325,7 +1362,8 @@ function renderGym() {
         create('workout', date, { exercises: planNames().map((n) => ({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] })) }, ['gym']);
         render();
       } }, 'Start workout'),
-      h('button', { class: 'btn', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout')));
+      h('button', { class: 'btn', onclick: () => exerciseSheet(date) }, 'Pick exercises from the list'),
+      h('button', { class: 'btn small ghost', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout')));
   } else {
     for (const ex of w.data.exercises) {
       const last = lastSession(ex.name, date);
@@ -1350,7 +1388,7 @@ function renderGym() {
         h('button', { class: 'btn small', onclick: () => { ex.sets.push({ reps: null, kg: null }); persist(w); render(); } }, '+ Add set')));
     }
     const addIn = h('input', { type: 'text', list: 'exlist', placeholder: 'Add another exercise' });
-    root.append(h('div', { class: 'card' }, h('div', { class: 'row' }, addIn, h('button', { class: 'btn', onclick: () => {
+    root.append(h('div', { class: 'card' }, h('button', { class: 'btn primary', onclick: () => exerciseSheet(date) }, '+ Pick from exercise list'), h('div', { class: 'row' }, addIn, h('button', { class: 'btn', onclick: () => {
       const n = addIn.value.trim(); if (!n) return;
       w.data.exercises.push({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] }); persist(w); render();
     } }, 'Add'))));
@@ -1373,6 +1411,7 @@ function renderGym() {
   planCard.append(h('div', { class: 'row' }, pIn, h('button', { class: 'btn', onclick: () => { const n = pIn.value.trim(); if (!n) return; create('exercise', todayS(), { name: n }); render(); } }, 'Add')));
   const sugg = STARTER_EX.filter((n) => !planNames().includes(n));
   if (sugg.length) planCard.append(h('span', { class: 'lbl' }, 'Quick add'), h('div', { class: 'chips' }, sugg.map((n) => h('button', { class: 'chip', onclick: () => { create('exercise', todayS(), { name: n }); render(); } }, '+ ' + n))));
+  planCard.append(h('button', { class: 'btn', onclick: () => exerciseSheet(date) }, 'Browse the full exercise list'));
   root.append(planCard);
   return root;
 }
