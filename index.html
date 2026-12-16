@@ -261,6 +261,15 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .mt-items { font-size: 12.5px; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mt-slot { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--good-soft); color: var(--good); }
 .mt-log { width: 100%; }
+.stp { display: flex; align-items: center; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.stp button { flex: none; width: 30px; height: 36px; border: 0; background: transparent; color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+.stp button:active { background: var(--good-soft); }
+.stp input { flex: 1; min-width: 0; width: 100%; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; font-size: 15px; font-weight: 600; -moz-appearance: textfield; appearance: textfield; }
+.stp input::-webkit-outer-spin-button, .stp input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stp input::placeholder { color: var(--muted); font-weight: 500; opacity: .7; }
+.excard .sets .btn.okbtn { background: var(--good-soft); color: var(--good); border-color: transparent; font-weight: 700; }
+.excard { scroll-margin-top: 8px; }
+.nxt { max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .chkrow { border-top: 1px solid var(--line); padding-top: 10px; }
 .chkrow { display: flex; gap: 3px; justify-content: space-between; flex-wrap: wrap; }
 .chk { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px 3px 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -617,7 +626,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v42';
+const APP_V = 'v43';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1493,25 +1502,54 @@ function renderGym() {
       if (last) { const top = topSet(last.sets); hint = `Last time (${dayLabel(last.date)}): ${last.sets.map((s) => s.reps).join(', ')} reps${top.kg ? ' at ' + top.kg + ' kg' : ''}. Aim for ${top.reps + 1} reps.`; }
       const hist = exSessions(ex.name, addDays(date, -1)); let plateau = false;
       if (hist.length >= 3) { const l3 = hist.slice(-3); plateau = l3.every((x) => x.top.reps <= l3[0].top.reps && (x.top.kg || 0) <= (l3[0].top.kg || 0)); }
-      const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg'), h('span', {}));
-      ex.sets.forEach((s, i) => {
-        const ls = last?.sets[i] || last?.sets[last.sets.length - 1];
-        grid.append(h('span', { class: 'n' }, i + 1),
-          h('input', { type: 'number', inputmode: 'numeric', min: '0', 'aria-label': `${ex.name} set ${i + 1} reps`, placeholder: ls ? String(ls.reps) : 'reps', value: s.reps ?? '', onchange: (e) => { s.reps = num(e.target.value); persist(w); if (s.reps > 0) startRest(); } }),
-          h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', 'aria-label': `${ex.name} set ${i + 1} kg`, placeholder: ls?.kg != null ? String(ls.kg) : 'kg', value: s.kg ?? '', onchange: (e) => { s.kg = num(e.target.value); persist(w); } }),
-          h('button', { class: 'btn small icon ghost', 'aria-label': `Remove set ${i + 1}`, onclick: () => { ex.sets.splice(i, 1); persist(w); render(); } }, '✕'));
-      });
-      const mu = muscleOf(ex.name);
       const fs = (q) => q.kg ? `${q.reps}×${q.kg}` : String(q.reps);
-      const doneSets = ex.sets.filter((q) => q.reps > 0);
       const open = state.openEx === ex.name;
-      const sum = doneSets.length ? `${doneSets.length} set${doneSets.length > 1 ? 's' : ''} · ${doneSets.map(fs).join('  ')}` : last ? `Last: ${last.sets.map(fs).join('  ')}` : 'First time';
+      const mu = muscleOf(ex.name);
+      const sumEl = h('span', { class: 'exsum' }); const chev = h('span', { class: 'exchev', 'aria-hidden': 'true' });
+      const paintHead = () => {
+        const ds = ex.sets.filter((q) => q.reps > 0);
+        sumEl.className = 'exsum' + (ds.length ? ' done' : '');
+        sumEl.textContent = (mu ? mu[0] + ' · ' : '') + (ds.length ? `${ds.length} set${ds.length > 1 ? 's' : ''} · ${ds.map(fs).join('  ')}` : last ? `Last: ${last.sets.map(fs).join('  ')}` : 'First time');
+        chev.className = 'exchev' + (ds.length ? ' ok' : ''); chev.textContent = ds.length ? '✓' : (open ? '⌃' : '⌄');
+      };
+      const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg'), h('span', {}));
+      const painters = [];
+      ex.sets.forEach((s, i) => {
+        // suggestion: the set before it today, else the same set last time
+        const sug = () => { const pv = i > 0 && ex.sets[i - 1].reps > 0 ? ex.sets[i - 1] : null; const b2 = pv || last?.sets[i] || last?.sets[last.sets.length - 1]; return b2 ? { reps: b2.reps ?? null, kg: b2.kg ?? null } : null; };
+        const ins = {}; const act = h('span', { class: 'act' });
+        const changed = (was) => {
+          if (!was && s.reps > 0) { if (s.kg == null) { const g = sug(); if (g?.kg != null) s.kg = g.kg; } startRest(); }
+          persist(w); painters.forEach((f) => f()); paintHead();
+        };
+        const paint = () => {
+          const g = sug();
+          ins.reps.value = s.reps ?? ''; ins.kg.value = s.kg ?? '';
+          ins.reps.placeholder = g?.reps != null ? String(g.reps) : 'reps'; ins.kg.placeholder = g?.kg != null ? String(g.kg) : 'kg';
+          act.replaceChildren(s.reps > 0
+            ? h('button', { class: 'btn small icon ghost', 'aria-label': `Remove set ${i + 1}`, onclick: () => { ex.sets.splice(i, 1); persist(w); render(); } }, '✕')
+            : h('button', { class: 'btn small icon okbtn', 'aria-label': `Set ${i + 1} same as suggested`, onclick: () => { const gg = sug(); const was = s.reps > 0; s.reps = gg?.reps ?? 10; if (gg?.kg != null) s.kg = gg.kg; changed(was); } }, '✓'));
+        };
+        const stp = (k, step, lab) => {
+          const inp = h('input', { type: 'number', inputmode: k === 'reps' ? 'numeric' : 'decimal', min: '0', step: 'any', 'aria-label': `${ex.name} set ${i + 1} ${lab}`, onchange: (e) => { const was = s.reps > 0; s[k] = num(e.target.value); changed(was); } });
+          ins[k] = inp;
+          const bump = (d) => {
+            const was = s.reps > 0; const g = sug(); const cur = s[k] ?? (g ? g[k] : null);
+            const v = cur == null ? (k === 'reps' ? 10 : (d > 0 ? step : 0)) : cur + d * step;
+            s[k] = Math.max(0, Math.round(v * 10) / 10); changed(was);
+          };
+          return h('div', { class: 'stp' }, h('button', { 'aria-label': `${lab} minus`, onclick: () => bump(-1) }, '−'), inp, h('button', { 'aria-label': `${lab} plus`, onclick: () => bump(1) }, '+'));
+        };
+        grid.append(h('span', { class: 'n' }, i + 1), stp('reps', 1, 'reps'), stp('kg', 2.5, 'kg'), act);
+        painters.push(paint); paint();
+      });
+      paintHead();
       const head = h('button', { class: 'exhead', 'aria-expanded': String(open), onclick: () => { state.openEx = open ? null : ex.name; render(); } },
-        h('span', { class: 'grow' }, h('span', { class: 'exname' }, ex.name),
-          h('span', { class: 'exsum' + (doneSets.length ? ' done' : '') }, (mu ? mu[0] + ' · ' : '') + sum)),
-        h('span', { class: 'exchev' + (doneSets.length ? ' ok' : ''), 'aria-hidden': 'true' }, doneSets.length ? '✓' : (open ? '⌃' : '⌄')));
+        h('span', { class: 'grow' }, h('span', { class: 'exname' }, ex.name), sumEl), chev);
+      const exIdx = w.data.exercises.indexOf(ex);
+      const nxt = w.data.exercises.slice(exIdx + 1).find((e) => !e.sets.some((q) => q.reps > 0)) || w.data.exercises.find((e) => e !== ex && !e.sets.some((q) => q.reps > 0));
       const histRows = hist.slice(-3).reverse();
-      root.append(h('div', { class: 'card excard' }, head,
+      root.append(h('div', { class: 'card excard', 'data-ex': ex.name }, head,
         ...(open ? [
           mu ? h('div', { class: 'mus' }, h('span', { class: 'mgrp' }, mu[0]), h('span', {}, mu[1])) : null,
           h('p', { class: 'muted small' }, hint),
@@ -1519,26 +1557,26 @@ function renderGym() {
           histRows.length ? h('div', { class: 'exhist' }, h('span', { class: 'wl' }, 'Previous sessions'), histRows.map((x) => h('div', { class: 'row between' }, h('span', { class: 'small' }, dayLabel(x.date)), h('span', { class: 'small num' }, x.sets.map(fs).join('  '))))) : null,
           hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Progress over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => x.top.reps + (x.top.kg || 0) / 100)))) : null,
           grid,
-          h('div', { class: 'row between' },
+          h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
             h('button', { class: 'btn small', onclick: () => { ex.sets.push({ reps: null, kg: null }); persist(w); render(); } }, '+ Add set'),
-            h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove exercise'))] : [])));
+            last ? h('button', { class: 'btn small', onclick: () => { ex.sets = last.sets.map((q) => ({ reps: q.reps, kg: q.kg ?? null })); persist(w); render(); toast('Filled with last time. Adjust with + and −'); } }, 'Same as last time') : null),
+          h('div', { class: 'row between' },
+            h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove'),
+            nxt ? h('button', { class: 'btn small primary nxt', onclick: () => { state.openEx = nxt.name; state.scrollEx = nxt.name; render(); } }, 'Next: ' + nxt.name + ' ›') : h('button', { class: 'btn small primary', onclick: () => { state.openEx = null; render(); } }, 'All done ✓'))] : [])));
     }
-    const addIn = h('input', { type: 'text', list: 'exlist', placeholder: 'Add another exercise' });
-    root.append(h('div', { class: 'card' }, h('button', { class: 'btn primary', onclick: () => exerciseSheet(date) }, '+ Pick from exercise list'), h('div', { class: 'row' }, addIn, h('button', { class: 'btn', onclick: () => {
-      const n = addIn.value.trim(); if (!n) return;
-      w.data.exercises.push({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }, { reps: null, kg: null }] }); persist(w); render();
-    } }, 'Add'))));
+    root.append(h('div', { class: 'row', style: 'gap:8px' },
+      h('button', { class: 'btn primary grow', onclick: () => exerciseSheet(date) }, '+ Add exercise'),
+      h('button', { class: 'btn grow', onclick: () => workoutImportSheet(date) }, 'Paste')));
     const rs = restSec();
-    root.append(h('button', { class: 'btn', onclick: () => workoutImportSheet(date) }, 'Paste more exercises'));
-    root.append(h('div', { class: 'card' }, h('h2', {}, 'Rest and body'),
+    root.append(foldCard('gymrest', h('div', { class: 'card' }, h('h2', {}, 'Rest timer and how it felt'),
       h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer'), h('div', { class: 'row', style: 'gap:6px' }, [0, 60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n === 0 ? 'Off' : n >= 120 ? `${n / 60}m` : `${n}s`)))),
       h('span', { class: 'wl' }, 'How did your knees and feet feel?'),
-      h('div', { class: 'row' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l)))));
+      h('div', { class: 'row' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l)))), rs ? `Rest ${rs >= 120 ? rs / 60 + 'm' : rs + 's'}` : 'Rest timer off'));
   }
   const past = list('workout').filter((x) => gymDone(x)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-  if (past.length) root.append(h('div', { class: 'card' }, h('h2', {}, 'Recent sessions'),
+  if (past.length) root.append(foldCard('gymrecent', h('div', { class: 'card' }, h('h2', {}, 'Recent sessions'),
     h('div', { class: 'list' }, past.map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(x.date) + (x.data.label ? ' · ' + x.data.label : '')), h('div', { class: 'sub' }, (() => { const n = x.data.exercises.filter((e) => e.sets.some((q) => q.reps > 0)).length; return `${n} exercise${n === 1 ? '' : 's'}`; })())),
-      x.data.feel ? h('span', { class: 'pill ' + (x.data.feel === 'good' ? 'good' : x.data.feel === 'tight' ? 'ok' : 'junk') }, { good: 'Fine', tight: 'Tight', pain: 'Pain' }[x.data.feel]) : h('span', { class: 'muted small' }, 'no note'))))));
+      x.data.feel ? h('span', { class: 'pill ' + (x.data.feel === 'good' ? 'good' : x.data.feel === 'tight' ? 'ok' : 'junk') }, { good: 'Fine', tight: 'Tight', pain: 'Pain' }[x.data.feel]) : h('span', { class: 'muted small' }, 'no note'))))), `${past.length} session${past.length > 1 ? 's' : ''}`));
 
   const planCard = h('div', { class: 'card' }, h('h2', {}, 'Full body list'), h('p', { class: 'muted small' }, 'What the Full body button starts with. Change it to suit you; Body part days use their own standard lists.'));
   const pl = list('exercise');
@@ -1548,7 +1586,8 @@ function renderGym() {
   const sugg = STARTER_EX.filter((n) => !planNames().includes(n));
   if (sugg.length) planCard.append(h('span', { class: 'lbl' }, 'Quick add'), h('div', { class: 'chips' }, sugg.map((n) => h('button', { class: 'chip', onclick: () => { create('exercise', todayS(), { name: n }); render(); } }, '+ ' + n))));
   planCard.append(h('button', { class: 'btn', onclick: () => exerciseSheet(date) }, 'Browse the full exercise list'));
-  root.append(planCard);
+  root.append(foldCard('gymplan', planCard, `${planNames().length || STARTER_EX.length} exercises`));
+  if (state.scrollEx) { const n = state.scrollEx; state.scrollEx = null; requestAnimationFrame(() => { [...document.querySelectorAll('[data-ex]')].find((x) => x.dataset.ex === n)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); }
   return root;
 }
 
