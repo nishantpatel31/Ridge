@@ -87,6 +87,10 @@ def check_index() -> str:
     assert "state.revRange" in html, "missing 7d/30d/90d/Year toggle in Review"
     assert "ridge-summary-" in html, "missing redacted monthly summary JSON export"
     assert "foldCard('bodymonths'" in html, "missing monthly body snapshots card"
+
+    # v49 UI + Gym logger guards
+    for token in ("class: 'ghero'", "class: 'card donecard", "function burst(", "targetpill", "@keyframes viewIn", "prefers-reduced-motion"):
+        assert token in html, f"missing v49 UI upgrade token: {token}"
     return m_v.group(1)
 
 

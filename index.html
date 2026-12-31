@@ -19,35 +19,50 @@ img { max-width: 100%; }
 /* Layout: one narrow column, four tabs at the bottom (Today, Gym, Food, Review).
    Look: universe kit tokens, Earth accent (forest green), symbol only, no app name on screen. */
 :root {
-  --bg: #fafaf8; --surface: #ffffff; --text: #1c1c1a; --muted: #5c5c57; --line: #dedfd8;
-  --accent: #3f8f5b; --accent-fill: #2f7a4b; --accent-contrast: #ffffff; --accent-soft: #e6f1ea;
-  --good: #2f7a4b; --good-soft: #e3f0e7;
-  --ok: #8f6310; --ok-soft: #f6ebd3;
-  --junk: #b5472f; --junk-soft: #f7e3dd;
-  --overlay: rgba(20, 20, 18, .45);
-  --radius: 14px; --stroke: 2px;
+  --bg: #f6f7f4; --surface: #ffffff; --text: #181a17; --muted: #5a6058; --line: #dce0d7;
+  --accent: #2f8550; --accent-fill: #246f41; --accent-contrast: #ffffff; --accent-soft: #e3f2e8;
+  --hero-bg: linear-gradient(155deg, #ffffff 0%, #eef6f0 100%);
+  --hero-line: #cfe2d5;
+  --shadow: 0 2px 10px rgba(24, 34, 26, .05), 0 1px 2px rgba(24, 34, 26, .04);
+  --good: #257344; --good-soft: #dff1e5;
+  --ok: #99640b; --ok-soft: #f8ecd2;
+  --junk: #b9442b; --junk-soft: #f8e2dc;
+  --mac-p: #257344; --mac-c: #c27d12; --mac-f: #bf4f36;
+  --overlay: rgba(16, 20, 17, .48);
+  --radius: 16px; --stroke: 2px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px;
-  --motion: 160ms ease;
+  --motion: 200ms cubic-bezier(.22, 1, .36, 1);
+  --mc-chest: #c2553a; --mc-back: #2d7a99; --mc-shoulders: #b07a16; --mc-biceps: #6b55a8; --mc-triceps: #2f8550; --mc-core: #7d6d42;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #121211; --surface: #1b1b19; --text: #efefea; --muted: #a3a39c; --line: #2c2c29;
-    --accent: #5aae78; --accent-soft: #1c2a21;
-    --good: #6cbf88; --good-soft: #1c2a21;
-    --ok: #d9a94a; --ok-soft: #2d2512;
-    --junk: #e58a72; --junk-soft: #33201b;
-    --overlay: rgba(0, 0, 0, .6);
+    --bg: #101210; --surface: #171a17; --text: #f0f2ee; --muted: #9aa39a; --line: #272d27;
+    --accent: #5bc480; --accent-fill: #2f8550; --accent-soft: #182b1e;
+    --hero-bg: linear-gradient(155deg, #1b221c 0%, #141914 100%);
+    --hero-line: #293a2d;
+    --shadow: 0 4px 16px rgba(0, 0, 0, .28);
+    --good: #68d08b; --good-soft: #182b1e;
+    --ok: #e5b24d; --ok-soft: #2e2411;
+    --junk: #ec8a72; --junk-soft: #331f1a;
+    --mac-p: #5bc480; --mac-c: #e5b24d; --mac-f: #ec8a72;
+    --overlay: rgba(0, 0, 0, .66);
+    --mc-chest: #ec8a72; --mc-back: #67b6d6; --mc-shoulders: #e5b24d; --mc-biceps: #a896e6; --mc-triceps: #68d08b; --mc-core: #c4b17e;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #121211; --surface: #1b1b19; --text: #efefea; --muted: #a3a39c; --line: #2c2c29;
-  --accent: #5aae78; --accent-soft: #1c2a21;
-  --good: #6cbf88; --good-soft: #1c2a21;
-  --ok: #d9a94a; --ok-soft: #2d2512;
-  --junk: #e58a72; --junk-soft: #33201b;
-  --overlay: rgba(0, 0, 0, .6);
+  --bg: #101210; --surface: #171a17; --text: #f0f2ee; --muted: #9aa39a; --line: #272d27;
+  --accent: #5bc480; --accent-fill: #2f8550; --accent-soft: #182b1e;
+  --hero-bg: linear-gradient(155deg, #1b221c 0%, #141914 100%);
+  --hero-line: #293a2d;
+  --shadow: 0 4px 16px rgba(0, 0, 0, .28);
+  --good: #68d08b; --good-soft: #182b1e;
+  --ok: #e5b24d; --ok-soft: #2e2411;
+  --junk: #ec8a72; --junk-soft: #331f1a;
+  --mac-p: #5bc480; --mac-c: #e5b24d; --mac-f: #ec8a72;
+  --overlay: rgba(0, 0, 0, .66);
+  --mc-chest: #ec8a72; --mc-back: #67b6d6; --mc-shoulders: #e5b24d; --mc-biceps: #a896e6; --mc-triceps: #68d08b; --mc-core: #c4b17e;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -73,11 +88,12 @@ h3 { font-size: 15px; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 .num { font-variant-numeric: tabular-nums; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; box-shadow: var(--shadow); }
+.card.hero { background: var(--hero-bg); border-color: var(--hero-line); }
+.eyebrow { font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 
 /* header and date */
-.top { display: flex; align-items: center; gap: 12px; padding: 6px 0 8px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; background: var(--bg); }
+.top { display: flex; align-items: center; gap: 12px; padding: 6px 0 10px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .mark { width: 34px; height: 34px; color: var(--accent); flex: none; }
 .mark svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: var(--stroke); stroke-linecap: round; stroke-linejoin: round; }
 .datenav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -168,8 +184,10 @@ button.rowbtn:first-child { border-top: 0; }
 .macs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .mac { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .mac .row { flex-direction: column; align-items: flex-start; gap: 0; }
-.mac .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
-.mac .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.mac .bar { height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.mac .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 320ms cubic-bezier(.22, 1, .36, 1); }
+.mac.p .bar i { background: var(--mac-p); } .mac.c .bar i { background: var(--mac-c); } .mac.f .bar i { background: var(--mac-f); }
+.mac.p .wl { color: var(--mac-p); } .mac.c .wl { color: var(--mac-c); } .mac.f .wl { color: var(--mac-f); }
 .slots { display: flex; flex-direction: column; gap: 8px; }
 .slotbox { background: var(--bg); border-radius: 12px; padding: 8px 12px; }
 .slothead { display: flex; align-items: center; gap: 8px; min-height: 40px; }
@@ -346,23 +364,67 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .tick.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-contrast); }
 
 /* tab bar */
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); z-index: 20; }
-.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
-.tab { border: 0; background: transparent; color: var(--muted); min-height: 50px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; cursor: pointer; }
-.tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); z-index: 20; }
+.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tab { border: 0; background: transparent; color: var(--muted); min-height: 50px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: color var(--motion), background var(--motion); }
+.tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
 
 /* sheet and toast */
-.sheet-back { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
-.sheet { background: var(--surface); width: 100%; max-width: 560px; max-height: 90%; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(144px + env(safe-area-inset-bottom, 0px)); background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); font-weight: 600; }
+.sheet-back { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 50; animation: fadeIn 180ms ease; }
+.sheet { background: var(--surface); width: 100%; max-width: 560px; max-height: 90%; overflow: auto; border-radius: 20px 20px 0 0; padding: 18px max(16px, env(safe-area-inset-left, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; animation: sheetUp 220ms cubic-bezier(.22, 1, .36, 1); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(144px + env(safe-area-inset-bottom, 0px)); background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.22); animation: fadeIn 160ms ease; }
 .toast button { background: transparent; border: 0; color: var(--bg); font-weight: 800; text-decoration: underline; min-height: 32px; cursor: pointer; }
 .unit { color: var(--muted); font-size: 13px; min-width: 22px; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .irow { display: grid; grid-template-columns: minmax(0, 1fr) 84px 64px 40px; gap: 6px; align-items: center; }
 textarea.out { min-height: 110px; padding: 10px 12px; font-size: 12px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (max-width: 380px) { .irow { grid-template-columns: minmax(0, 1fr) 70px 56px 40px; } }
+
+/* gym v49 upgrade + motion layer */
+.ghero { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.gring { position: relative; width: 78px; height: 78px; flex: none; }
+.gring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.gring circle { fill: none; stroke-width: 8; }
+.gring .trk { stroke: var(--line); }
+.gring .val { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 320ms cubic-bezier(.22, 1, .36, 1); }
+.gring .gc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+.gring .gc b { font-size: 18px; } .gring .gc span { font-size: 10.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.gstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.gstat { background: color-mix(in srgb, var(--surface) 75%, transparent); border: 1px solid var(--hero-line); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; min-width: 0; }
+.gstat b { font-size: 15px; line-height: 1.2; } .gstat span { font-size: 10.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.excard { border-left: 3.5px solid var(--mc, var(--line)); }
+.excard[data-mu="Chest"] { --mc: var(--mc-chest); }
+.excard[data-mu="Back"] { --mc: var(--mc-back); }
+.excard[data-mu="Shoulders"] { --mc: var(--mc-shoulders); }
+.excard[data-mu="Biceps"] { --mc: var(--mc-biceps); }
+.excard[data-mu="Triceps"] { --mc: var(--mc-triceps); }
+.excard[data-mu="Core"] { --mc: var(--mc-core); }
+.excard.done-ex { background: color-mix(in srgb, var(--good-soft) 36%, var(--surface)); }
+.excard .mgrp { background: color-mix(in srgb, var(--mc, var(--good)) 14%, transparent); color: var(--mc, var(--good)); }
+.targetpill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--good); font-size: 12px; font-weight: 700; align-self: flex-start; }
+.setrow { grid-column: 1 / -1; display: grid; grid-template-columns: 22px 1fr 1fr 32px; gap: 4px 8px; align-items: center; padding: 4px; margin: 0 -4px; border-radius: 10px; transition: background 180ms ease; }
+.setrow.done { background: color-mix(in srgb, var(--good-soft) 72%, transparent); }
+.setrow.done .n { color: var(--good); }
+.setrow.pop { animation: pop 240ms cubic-bezier(.22, 1, .36, 1); }
+.prpill { margin-left: 6px; vertical-align: middle; animation: pop 280ms cubic-bezier(.22, 1, .36, 1); }
+.donecard { background: var(--hero-bg); border-color: var(--good); text-align: center; gap: 8px; }
+.donecard h2 { font-size: 18px; color: var(--good); }
+.sicon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 4px; }
+.sicon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.startbtn { transition: background var(--motion), border-color var(--motion), transform 120ms ease; }
+.startbtn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 50%, var(--bg)); }
+.restbar.go { background: var(--accent-fill); color: var(--accent-contrast); animation: pulseGo 700ms ease-in-out infinite alternate; }
+.view-in { animation: viewIn 220ms cubic-bezier(.22, 1, .36, 1); }
+.burst { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
+.burst i { position: fixed; width: 7px; height: 7px; border-radius: 2px; animation: cfall 950ms cubic-bezier(.15, .7, .3, 1) forwards; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sheetUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { 0% { transform: scale(.92); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes pulseGo { from { transform: scale(1); } to { transform: scale(1.02); } }
+@keyframes cfall { 0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.7); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (max-width: 380px) { .irow { grid-template-columns: minmax(0, 1fr) 70px 56px 40px; } .gstats { gap: 4px; } .gstat { padding: 5px 6px; } }
 </style>
 </head>
 <body>
@@ -626,7 +688,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v48';
+const APP_V = 'v49';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1170,13 +1232,13 @@ function renderToday() {
   const NSV = 'http://www.w3.org/2000/svg';
   const ringSvg = document.createElementNS(NSV, 'svg'); ringSvg.setAttribute('viewBox', '0 0 120 120'); ringSvg.setAttribute('class', 'kring'); ringSvg.setAttribute('aria-hidden', 'true');
   for (const [cls, off] of [['trk', 0], ['val', CIRC * (1 - frac)]]) { const ci = document.createElementNS(NSV, 'circle'); ci.setAttribute('cx', 60); ci.setAttribute('cy', 60); ci.setAttribute('r', R); ci.setAttribute('class', cls + (cls === 'val' && left < 0 ? ' over' : '')); if (cls === 'val') { ci.setAttribute('stroke-dasharray', CIRC); ci.setAttribute('stroke-dashoffset', off); } ringSvg.append(ci); }
-  const mac = (l, v, tgt) => h('div', { class: 'mac' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, l), h('span', { class: 'small num' }, `${fmt(v)} / ${tgt} g`)), h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, tgt ? (v / tgt) * 100 : 0)}%` })));
-  root.append(h('div', { class: 'card' },
+  const mac = (cls, l, v, tgt) => h('div', { class: 'mac ' + cls }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, l), h('span', { class: 'small num' }, `${fmt(v)} / ${tgt} g`)), h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, tgt ? (v / tgt) * 100 : 0)}%` })));
+  root.append(h('div', { class: 'card hero' },
     h('div', { class: 'khero' },
       h('div', { class: 'kside' }, h('b', { class: 'num' }, kc(t.kcal)), h('span', {}, 'Eaten')),
       h('div', { class: 'kmid' }, ringSvg, h('div', { class: 'kc' }, h('b', { class: 'num' }, kc(Math.abs(left))), h('span', {}, left < 0 ? 'kcal over' : 'kcal left'))),
       h('div', { class: 'kside' }, h('b', { class: 'num' }, kc(c.kcal)), h('span', {}, 'Goal'))),
-    h('div', { class: 'macs' }, mac('Protein', t.p, c.protein), mac('Carbs', t.c, carbT), mac('Fat', t.f, fatT))));
+    h('div', { class: 'macs' }, mac('p', 'Protein', t.p, c.protein), mac('c', 'Carbs', t.c, carbT), mac('f', 'Fat', t.f, fatT))));
 
   const ckT = checks(date); const SHORT = { meals: 'Meals', protein: 'Protein', gym: 'Gym', physio: 'Physio', steps: 'Steps' };
   const streak = (key) => { let d = todayS(); if (!checks(d)[key]) d = addDays(d, -1); let n = 0; for (let i = 0; i < 400 && checks(d)[key]; i++) { n++; d = addDays(d, -1); } return n; };
@@ -1326,8 +1388,25 @@ function restTick() {
   if (REST.end && now >= REST.end) { REST.end = 0; REST.doneAt = now; try { navigator.vibrate?.([250, 120, 250]); } catch { /* none */ } beep(); }
   const left = Math.max(0, Math.ceil((REST.end - now) / 1000)); const showDone = REST.doneAt && now - REST.doneAt < 4000;
   REST.el.hidden = !onGym || (!REST.end && !showDone);
+  REST.el.classList.toggle('go', !REST.end && !!showDone);
   REST.label.textContent = REST.end ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go!';
   REST.fill.style.width = REST.end ? `${Math.max(0, Math.min(100, ((REST.total - (REST.end - now)) / REST.total) * 100))}%` : '100%';
+}
+function burst(anchorEl) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const r = anchorEl?.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
+  const cx = r ? r.left + r.width / 2 : window.innerWidth / 2;
+  const cy = r ? r.top + r.height / 2 : window.innerHeight * 0.32;
+  const cols = ['#2f8550', '#5bc480', '#e5b24d', '#67b6d6', '#ec8a72'];
+  const box = h('div', { class: 'burst', 'aria-hidden': 'true' });
+  for (let i = 0; i < 16; i++) {
+    const ang = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.35;
+    const dist = 55 + Math.random() * 85;
+    const p = h('i', { style: `left:${cx}px;top:${cy}px;background:${cols[i % cols.length]};--dx:${Math.round(Math.cos(ang) * dist)}px;--dy:${Math.round(Math.sin(ang) * dist - 20)}px;--rot:${Math.round((Math.random() - 0.5) * 420)}deg` });
+    box.append(p);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 1050);
 }
 function startRest(sec) { const t = sec || restSec(); if (!(t > 0)) return; restEnsure(); REST.total = t * 1000; REST.end = Date.now() + REST.total; REST.doneAt = 0; restTick(); }
 function spark(vals) {
@@ -1509,11 +1588,21 @@ function renderGym() {
   const dl = h('datalist', { id: 'exlist' }, [...new Set([...planNames(), ...STARTER_EX, ...Object.values(EXLIB).flat()])].map((n) => h('option', { value: n })));
   root.append(dl);
   if (!w) {
+    const wkStart = addDays(date, -((parseD(date).getDay() + 6) % 7));
+    const wkDone = list('workout').filter((x) => x.date >= wkStart && x.date <= date && gymDone(x)).length;
+    const wkGoal = cfg().gymPerWeek || 3;
+    const lastW = list('workout').filter((x) => x.date < date && gymDone(x)).sort((a, b) => b.date.localeCompare(a.date))[0];
+    root.append(h('div', { class: 'card hero' },
+      h('div', { class: 'row between', style: 'align-items:flex-start' },
+        h('div', {}, h('span', { class: 'eyebrow' }, 'This week'), h('div', { class: 'huge num' }, `${wkDone}`, h('span', { class: 'muted small' }, ` / ${wkGoal} sessions`))),
+        h('span', { class: 'pill ' + (wkDone >= wkGoal ? 'good' : 'ok') }, wkDone >= wkGoal ? 'Goal met' : `${wkGoal - wkDone} to go`)),
+      h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (wkDone / wkGoal) * 100)}%` })),
+      lastW ? h('p', { class: 'muted small', style: 'margin:0' }, `Last session: ${dayLabel(lastW.date)}${lastW.data.label ? ' · ' + lastW.data.label : ''}`) : h('p', { class: 'muted small', style: 'margin:0' }, 'Start your first session below.')));
     root.append(h('div', { class: 'card' }, h('h2', {}, 'Start today\'s workout'),
       h('p', { class: 'muted small', style: 'margin:0' }, 'Pick a style. The exercises are filled in for you, and you only enter reps and weight.'),
       h('div', { class: 'two' },
-        h('button', { class: 'startbtn', onclick: () => startFullBody(date) }, h('b', {}, 'Full body'), h('span', {}, planNames().length ? `${planNames().length} exercises from your list` : '8 standard exercises')),
-        h('button', { class: 'startbtn', onclick: () => bodyPartSheet(date) }, h('b', {}, 'Body part'), h('span', {}, 'Chest, back, arms...'))),
+        h('button', { class: 'startbtn', onclick: () => startFullBody(date) }, h('span', { class: 'sicon' }, svgIcon('<path d="M6 8v8M3.5 10v4M18 8v8M20.5 10v4M6 12h12"/>')), h('b', {}, 'Full body'), h('span', {}, planNames().length ? `${planNames().length} exercises from your list` : '8 standard exercises')),
+        h('button', { class: 'startbtn', onclick: () => bodyPartSheet(date) }, h('span', { class: 'sicon' }, svgIcon('<circle cx="12" cy="5" r="2.2"/><path d="M8 9h8l1.2 4.5M8 9l-1.2 4.5M9.5 14l-.8 7M14.5 14l.8 7"/>')), h('b', {}, 'Body part'), h('span', {}, 'Chest, back, arms...'))),
       ...(() => {
         const seen = new Set(); const out = [];
         for (const x of list('workout').filter((q) => gymDone(q) && q.date < date).sort((p, q) => q.date.localeCompare(p.date))) {
@@ -1529,25 +1618,88 @@ function renderGym() {
         h('button', { class: 'btn small ghost', onclick: () => workoutImportSheet(date) }, 'Paste a finished workout'))));
   } else {
     if (state.openFor !== w.id || (state.openEx != null && !w.data.exercises.some((e) => e.name === state.openEx))) { state.openFor = w.id; state.openEx = w.data.exercises.find((e) => !e.sets.some((q) => q.reps > 0))?.name ?? null; }
+    // Live active-workout hero card
+    const NSV = 'http://www.w3.org/2000/svg'; const GR = 33, GC = 2 * Math.PI * GR;
+    const gsvg = document.createElementNS(NSV, 'svg'); gsvg.setAttribute('viewBox', '0 0 78 78'); gsvg.setAttribute('aria-hidden', 'true');
+    const gtrk = document.createElementNS(NSV, 'circle'); gtrk.setAttribute('cx', 39); gtrk.setAttribute('cy', 39); gtrk.setAttribute('r', GR); gtrk.setAttribute('class', 'trk');
+    const gval = document.createElementNS(NSV, 'circle'); gval.setAttribute('cx', 39); gval.setAttribute('cy', 39); gval.setAttribute('r', GR); gval.setAttribute('class', 'val'); gval.setAttribute('stroke-dasharray', GC);
+    gsvg.append(gtrk, gval);
+    const gNum = h('b', { class: 'num' }), gBar = h('i'), gSets = h('b', { class: 'num' }), gVol = h('b', { class: 'num' }), gPRs = h('b', { class: 'num' });
+    const doneCard = h('div', { class: 'card donecard', hidden: true });
+    const prCache = new Map();
+    for (const ex of w.data.exercises) {
+      const hs = exSessions(ex.name, addDays(date, -1));
+      prCache.set(ex.name, { len: hs.length, best: hs.length ? Math.max(...hs.map((x) => setScore(x.top))) : 0 });
+    }
+    let wasAllDone = false;
+    const updateHero = (fireCelebration) => {
+      const totalEx = w.data.exercises.length;
+      const doneEx = w.data.exercises.filter((e) => e.sets.some((q) => q.reps > 0)).length;
+      const setsDone = w.data.exercises.reduce((a, e) => a + e.sets.filter((q) => q.reps > 0).length, 0);
+      const vol = Math.round(w.data.exercises.reduce((a, e) => a + e.sets.reduce((b, q) => b + (q.reps > 0 ? q.reps * (q.kg || 0) : 0), 0), 0));
+      let prs = 0;
+      for (const e of w.data.exercises) {
+        const ds = e.sets.filter((q) => q.reps > 0); const pc = prCache.get(e.name);
+        if (ds.length && pc && pc.len > 0 && setScore(topSet(ds)) > pc.best) prs++;
+      }
+      const frac = totalEx ? doneEx / totalEx : 0;
+      gval.setAttribute('stroke-dashoffset', String(GC * (1 - frac)));
+      gNum.textContent = `${doneEx}/${totalEx}`;
+      gBar.style.width = `${Math.round(frac * 100)}%`;
+      gSets.textContent = String(setsDone);
+      gVol.textContent = vol ? kc(vol) : '–';
+      gPRs.textContent = String(prs);
+      const allDone = totalEx > 0 && doneEx === totalEx;
+      doneCard.hidden = !allDone;
+      if (allDone) {
+        doneCard.replaceChildren(
+          h('h2', {}, 'Session complete'),
+          h('p', { class: 'muted small', style: 'margin:0' }, `${doneEx} exercises · ${setsDone} sets${vol ? ` · ${kc(vol)} kg lifted` : ''}${prs ? ` · ${prs} PR${prs > 1 ? 's' : ''}!` : ''}`),
+          h('div', { class: 'row', style: 'gap:6px' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn small grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l))));
+        if (fireCelebration && !wasAllDone) { burst(doneCard); toast('Workout complete!'); }
+      }
+      wasAllDone = allDone;
+    };
+    const heroCard = h('div', { class: 'card hero' },
+      h('div', { class: 'ghero' },
+        h('div', { class: 'gring' }, gsvg, h('div', { class: 'gc' }, gNum, h('span', {}, 'done'))),
+        h('div', { style: 'min-width:0' },
+          h('span', { class: 'eyebrow' }, w.data.label || 'Workout'),
+          h('div', { class: 'bar', style: 'margin-top:6px' }, gBar),
+          h('div', { class: 'gstats' },
+            h('div', { class: 'gstat' }, gSets, h('span', {}, 'Sets')),
+            h('div', { class: 'gstat' }, gVol, h('span', {}, 'Vol kg')),
+            h('div', { class: 'gstat' }, gPRs, h('span', {}, 'PRs'))))));
+    root.append(heroCard);
+    const prAnnounced = new Set();
     for (const ex of w.data.exercises) {
       const last = lastSession(ex.name, date);
       let hint = 'First time. Kg 0 = bodyweight.';
-      if (last) { const top = topSet(last.sets); hint = `Last time (${dayLabel(last.date)}): ${last.sets.map((s) => s.reps).join(', ')} reps${top.kg ? ' at ' + top.kg + ' kg' : ''}. Aim for ${top.reps + 1} reps.`; }
+      let targetTxt = '';
+      if (last) {
+        const top = topSet(last.sets);
+        hint = `Last time (${dayLabel(last.date)}): ${last.sets.map((s) => s.reps).join(', ')} reps${top.kg ? ' at ' + top.kg + ' kg' : ''}.`;
+        targetTxt = top.kg ? `Target: ${top.reps + 1} × ${fmt(top.kg)} kg (or heavier)` : `Target: ${top.reps + 1} reps`;
+      }
       const hist = exSessions(ex.name, addDays(date, -1)); let plateau = false;
       if (hist.length >= 3) { const l3 = hist.slice(-3); plateau = l3.every((x) => setScore(x.top) <= setScore(l3[0].top)); }
       const fs = (q) => q.kg ? `${q.reps}×${q.kg}` : String(q.reps);
       const open = state.openEx === ex.name;
       const mu = muscleOf(ex.name);
+      const exCardEl = h('div', { class: 'card excard', 'data-ex': ex.name, 'data-mu': mu ? mu[0] : '' });
       const sumEl = h('span', { class: 'exsum' }); const chev = h('span', { class: 'exchev', 'aria-hidden': 'true' });
-      const prEl = h('span', { class: 'pill good', hidden: true, style: 'margin-left:6px;vertical-align:middle' }, 'PR');
+      const prEl = h('span', { class: 'pill good prpill', hidden: true }, 'PR');
       const prevBest = hist.length ? Math.max(...hist.map((x) => setScore(x.top))) : 0;
-      const paintHead = () => {
+      const paintHead = (firePR) => {
         const ds = ex.sets.filter((q) => q.reps > 0);
+        exCardEl.classList.toggle('done-ex', ds.length > 0);
         sumEl.className = 'exsum' + (ds.length ? ' done' : '');
         sumEl.textContent = (mu ? mu[0] + ' · ' : '') + (ds.length ? `${ds.length} set${ds.length > 1 ? 's' : ''} · ${ds.map(fs).join('  ')}` : last ? `Last: ${last.sets.map(fs).join('  ')}` : 'First time');
         chev.className = 'exchev' + (ds.length ? ' ok' : ''); chev.textContent = ds.length ? '✓' : (open ? '⌃' : '⌄');
         const curBest = ds.length ? setScore(topSet(ds)) : 0;
-        prEl.hidden = !(hist.length > 0 && curBest > prevBest);
+        const isPR = hist.length > 0 && curBest > prevBest;
+        prEl.hidden = !isPR;
+        if (firePR && isPR && !prAnnounced.has(ex.name)) { prAnnounced.add(ex.name); burst(prEl); toast(`New PR: ${ex.name}`); }
       };
       const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg'), h('span', {}));
       const painters = [];
@@ -1555,12 +1707,15 @@ function renderGym() {
         // suggestion: the set before it today, else the same set last time
         const sug = () => { const pv = i > 0 && ex.sets[i - 1].reps > 0 ? ex.sets[i - 1] : null; const b2 = pv || last?.sets[i] || last?.sets[last.sets.length - 1]; return b2 ? { reps: b2.reps ?? null, kg: b2.kg ?? null } : null; };
         const ins = {}; const act = h('span', { class: 'act' });
+        const rowEl = h('div', { class: 'setrow' });
         const changed = (was) => {
-          if (!was && s.reps > 0) { if (s.kg == null) { const g = sug(); if (g?.kg != null) s.kg = g.kg; } startRest(); }
-          persist(w); painters.forEach((f) => f()); paintHead();
+          const completed = !was && s.reps > 0;
+          if (completed) { if (s.kg == null) { const g = sug(); if (g?.kg != null) s.kg = g.kg; } startRest(); rowEl.classList.remove('pop'); void rowEl.offsetWidth; rowEl.classList.add('pop'); }
+          persist(w); painters.forEach((f) => f()); paintHead(completed); updateHero(completed);
         };
         const paint = () => {
           const g = sug();
+          rowEl.classList.toggle('done', s.reps > 0);
           ins.reps.value = s.reps ?? ''; ins.kg.value = s.kg ?? '';
           ins.reps.placeholder = g?.reps != null ? String(g.reps) : 'reps'; ins.kg.placeholder = g?.kg != null ? String(g.kg) : 'kg';
           act.replaceChildren(s.reps > 0
@@ -1577,18 +1732,20 @@ function renderGym() {
           };
           return h('div', { class: 'stp' }, h('button', { 'aria-label': `${lab} minus`, onclick: () => bump(-1) }, '−'), inp, h('button', { 'aria-label': `${lab} plus`, onclick: () => bump(1) }, '+'));
         };
-        grid.append(h('span', { class: 'n' }, i + 1), stp('reps', 1, 'reps'), stp('kg', 2.5, 'kg'), act);
+        rowEl.append(h('span', { class: 'n' }, i + 1), stp('reps', 1, 'reps'), stp('kg', 2.5, 'kg'), act);
+        grid.append(rowEl);
         painters.push(paint); paint();
       });
-      paintHead();
+      paintHead(false);
       const head = h('button', { class: 'exhead', 'aria-expanded': String(open), onclick: () => { state.openEx = open ? null : ex.name; render(); } },
         h('span', { class: 'grow' }, h('span', { class: 'exname' }, ex.name, prEl), sumEl), chev);
       const exIdx = w.data.exercises.indexOf(ex);
       const nxt = w.data.exercises.slice(exIdx + 1).find((e) => !e.sets.some((q) => q.reps > 0)) || w.data.exercises.find((e) => e !== ex && !e.sets.some((q) => q.reps > 0));
       const histRows = hist.slice(-3).reverse();
-      root.append(h('div', { class: 'card excard', 'data-ex': ex.name }, head,
+      exCardEl.append(head,
         ...(open ? [
           mu ? h('div', { class: 'mus' }, h('span', { class: 'mgrp' }, mu[0]), h('span', {}, mu[1])) : null,
+          targetTxt ? h('span', { class: 'targetpill num' }, targetTxt) : null,
           h('p', { class: 'muted small' }, hint),
           plateau ? h('div', { class: 'notice' }, 'No progress in 3 sessions. Try one more rep, a little more weight, or slower reps.') : null,
           histRows.length ? h('div', { class: 'exhist' }, h('span', { class: 'wl' }, 'Previous sessions'), histRows.map((x) => h('div', { class: 'row between' }, h('span', { class: 'small' }, dayLabel(x.date)), h('span', { class: 'small num' }, x.sets.map(fs).join('  '))))) : null,
@@ -1599,8 +1756,11 @@ function renderGym() {
             last ? h('button', { class: 'btn small', onclick: () => { ex.sets = last.sets.map((q) => ({ reps: q.reps, kg: q.kg ?? null })); persist(w); render(); toast('Filled with last time. Adjust with + and −'); } }, 'Same as last time') : null),
           h('div', { class: 'row between' },
             h('button', { class: 'btn small ghost danger', onclick: () => { w.data.exercises = w.data.exercises.filter((e) => e !== ex); persist(w); render(); } }, 'Remove'),
-            nxt ? h('button', { class: 'btn small primary nxt', onclick: () => { state.openEx = nxt.name; state.scrollEx = nxt.name; render(); } }, 'Next: ' + nxt.name + ' ›') : h('button', { class: 'btn small primary', onclick: () => { state.openEx = null; render(); } }, 'All done ✓'))] : [])));
+            nxt ? h('button', { class: 'btn small primary nxt', onclick: () => { state.openEx = nxt.name; state.scrollEx = nxt.name; render(); } }, 'Next: ' + nxt.name + ' ›') : h('button', { class: 'btn small primary', onclick: () => { state.openEx = null; render(); } }, 'All done ✓'))] : []));
+      root.append(exCardEl);
     }
+    updateHero(false);
+    root.append(doneCard);
     root.append(h('div', { class: 'row', style: 'gap:8px' },
       h('button', { class: 'btn primary grow', onclick: () => exerciseSheet(date) }, '+ Add exercise'),
       h('button', { class: 'btn grow', onclick: () => workoutImportSheet(date) }, 'Paste')));
@@ -2373,6 +2533,7 @@ function render() {
   if (state.tab !== 'body') PHOTO_OPEN = false;
   { const z = Number(cfg().zoom) || 1; document.documentElement.style.zoom = String(z); }
   const view = { today: renderToday, gym: renderGym, food: renderFood, body: renderBody, review: renderReview }[state.tab]();
+  if (state.lastTab !== state.tab) { state.lastTab = state.tab; view.classList.add('view-in'); }
   app.replaceChildren(view);
   wake(wantWake());
   restTick();
