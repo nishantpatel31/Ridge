@@ -80,6 +80,13 @@ def check_index() -> str:
     assert "foldCard('profile'" in html, "Body profile should be a folded section in Review"
     assert "saveCfg({ fold: f })" in html, "fold state should persist in settings"
     assert "Quick add" not in html, "redundant Quick add block should be removed from Gym"
+
+    # Batch 3 regression guards
+    assert "'PR'" in html, "missing PR badge in Gym"
+    assert "Pain logged 2 sessions in a row" in html, "missing consecutive pain alert in Gym"
+    assert "state.revRange" in html, "missing 7d/30d/90d/Year toggle in Review"
+    assert "ridge-summary-" in html, "missing redacted monthly summary JSON export"
+    assert "foldCard('bodymonths'" in html, "missing monthly body snapshots card"
     return m_v.group(1)
 
 

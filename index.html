@@ -626,7 +626,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v46';
+const APP_V = 'v47';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1492,6 +1492,20 @@ function renderGym() {
   const date = state.date; const w = workoutOn(date);
   const root = h('div', { class: 'stack' }, dateNav());
   { const adv = sleepAdvice(dayRec(date)?.data.sleepH, cfg()); if (adv) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep check'), h('span', { class: 'pill ' + adv.k }, adv.head)), h('p', { class: 'muted small', style: 'margin:0' }, adv.body))); }
+  { // consecutive pain alert + 14-day skipped muscle nudge
+    const feelHist = list('workout').filter((x) => x.date <= date && x.data.feel).sort((a, b) => b.date.localeCompare(a.date));
+    if (feelHist.length >= 2 && feelHist[0].data.feel === 'pain' && feelHist[1].data.feel === 'pain') {
+      root.append(h('div', { class: 'notice' }, 'Pain logged 2 sessions in a row. Consider a lighter session, swapping painful lifts, or focusing on physio.'));
+    }
+    const ws14 = list('workout').filter((x) => x.date >= addDays(date, -13) && x.date <= date && gymDone(x));
+    if (list('workout').filter((x) => gymDone(x)).length >= 3) {
+      const groups = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Core'];
+      const hit = new Set();
+      for (const wk of ws14) for (const ex of wk.data.exercises) { if (ex.sets.some((q) => q.reps > 0)) { const m = muscleOf(ex.name); if (m) hit.add(m[0]); } }
+      const missed = groups.filter((g) => !hit.has(g));
+      if (missed.length) root.append(h('p', { class: 'muted small', style: 'margin:0' }, `No sets in last 14 days: ${missed.join(', ')}.`));
+    }
+  }
   const dl = h('datalist', { id: 'exlist' }, [...new Set([...planNames(), ...STARTER_EX, ...Object.values(EXLIB).flat()])].map((n) => h('option', { value: n })));
   root.append(dl);
   if (!w) {
@@ -1525,11 +1539,15 @@ function renderGym() {
       const open = state.openEx === ex.name;
       const mu = muscleOf(ex.name);
       const sumEl = h('span', { class: 'exsum' }); const chev = h('span', { class: 'exchev', 'aria-hidden': 'true' });
+      const prEl = h('span', { class: 'pill good', hidden: true, style: 'margin-left:6px;vertical-align:middle' }, 'PR');
+      const prevBest = hist.length ? Math.max(...hist.map((x) => setScore(x.top))) : 0;
       const paintHead = () => {
         const ds = ex.sets.filter((q) => q.reps > 0);
         sumEl.className = 'exsum' + (ds.length ? ' done' : '');
         sumEl.textContent = (mu ? mu[0] + ' · ' : '') + (ds.length ? `${ds.length} set${ds.length > 1 ? 's' : ''} · ${ds.map(fs).join('  ')}` : last ? `Last: ${last.sets.map(fs).join('  ')}` : 'First time');
         chev.className = 'exchev' + (ds.length ? ' ok' : ''); chev.textContent = ds.length ? '✓' : (open ? '⌃' : '⌄');
+        const curBest = ds.length ? setScore(topSet(ds)) : 0;
+        prEl.hidden = !(hist.length > 0 && curBest > prevBest);
       };
       const grid = h('div', { class: 'sets' }, h('span', { class: 'hd' }, 'Set'), h('span', { class: 'hd' }, 'Reps'), h('span', { class: 'hd' }, 'Kg'), h('span', {}));
       const painters = [];
@@ -1564,7 +1582,7 @@ function renderGym() {
       });
       paintHead();
       const head = h('button', { class: 'exhead', 'aria-expanded': String(open), onclick: () => { state.openEx = open ? null : ex.name; render(); } },
-        h('span', { class: 'grow' }, h('span', { class: 'exname' }, ex.name), sumEl), chev);
+        h('span', { class: 'grow' }, h('span', { class: 'exname' }, ex.name, prEl), sumEl), chev);
       const exIdx = w.data.exercises.indexOf(ex);
       const nxt = w.data.exercises.slice(exIdx + 1).find((e) => !e.sets.some((q) => q.reps > 0)) || w.data.exercises.find((e) => e !== ex && !e.sets.some((q) => q.reps > 0));
       const histRows = hist.slice(-3).reverse();
@@ -1657,13 +1675,18 @@ function renderReview() {
   const c = cfg(); const t0 = todayS();
   const root = h('div', { class: 'stack' }, h('div', { class: 'top' }, mark(), h('h2', { style: 'margin-left:auto' }, 'Review')));
 
-  // last 7 days
-  const days = Array.from({ length: 7 }, (_, i) => addDays(t0, i - 6));
+  // range summary (7d / 30d / 90d / Year)
+  const rng = state.revRange || '7';
+  const daysBetween = (a, b) => { const out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; };
+  const days = rng === 'year' ? daysBetween(`${t0.slice(0, 4)}-01-01`, t0) : Array.from({ length: Number(rng) }, (_, i) => addDays(t0, i - (Number(rng) - 1)));
+  const spanN = days.length;
+  const rngLabel = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days', year: `${t0.slice(0, 4)} so far` }[rng];
   const logged = days.filter((d) => mealsOn(d).length);
   const tot = sumMeals(days.flatMap(mealsOn));
   const allMeals = days.flatMap(mealsOn);
   const cnt = { good: 0, ok: 0, junk: 0 }; allMeals.forEach((m) => { cnt[m.data.quality || 'ok']++; });
   const gymN = days.filter((d) => gymDone(workoutOn(d))).length;
+  const gymGoal = Math.max(1, Math.round((c.gymPerWeek * spanN) / 7));
   const stepDays = days.filter((d) => (dayRec(d)?.data.steps || 0) > 0);
   const stepAvg = stepDays.length ? stepDays.reduce((a, d) => a + dayRec(d).data.steps, 0) / stepDays.length : 0;
   const stepHit = days.filter((d) => (dayRec(d)?.data.steps || 0) >= c.steps).length;
@@ -1676,26 +1699,29 @@ function renderReview() {
   const pct = (v, t) => Math.max(0, Math.min(100, t ? (v / t) * 100 : 0));
   const tile = (l, v, sub, p) => h('div', { class: 'wtile' }, h('span', { class: 'wl' }, l), h('b', { class: 'num' }, v),
     p != null ? h('div', { class: 'bar' }, h('i', { style: `width:${p}%` })) : null, h('span', { class: 'ws' }, sub));
-  const strip = h('div', { class: 'wstrip', role: 'img', 'aria-label': 'Calories logged each of the last 7 days' }, days.map((d) => {
+  const strip = rng === '7' ? h('div', { class: 'wstrip', role: 'img', 'aria-label': 'Calories logged each of the last 7 days' }, days.map((d) => {
     const ms = mealsOn(d); const k = ms.length ? sumMeals(ms).kcal : 0; const g = gymDone(workoutOn(d)); const isT = d === t0;
     return h('div', { class: 'wday' + (isT ? ' today' : '') },
       h('div', { class: 'wbar' }, h('i', { class: ms.length ? 'on' : '', style: `height:${ms.length ? Math.max(8, pct(k, c.kcal * 1.2)) : 0}%` })),
       h('span', { class: 'wd' }, new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'narrow' })),
       h('span', { class: 'wdot' + (g ? ' on' : ''), 'aria-hidden': 'true' }));
-  }));
+  })) : null;
   const qn = allMeals.length;
   const qbar = qn ? h('div', { class: 'qbar' }, ['good', 'ok', 'junk'].map((q) => cnt[q] ? h('i', { class: q, style: `flex:${cnt[q]}` }) : null)) : null;
-  root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Last 7 days'), h('span', { class: 'muted small' }, `${dayLabel(days[0])} to today`)),
-    strip, h('p', { class: 'muted small' }, 'Bars show calories against your target. The dot under a day means you trained.'),
+  root.append(h('div', { class: 'card' },
+    h('div', { class: 'row between' }, h('h2', {}, rngLabel), h('span', { class: 'muted small' }, `${spanN} day${spanN === 1 ? '' : 's'}`)),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Summary range' }, [['7', '7d'], ['30', '30d'], ['90', '90d'], ['year', 'Year']].map(([k, l]) => h('button', { 'aria-pressed': String(rng === k), onclick: () => { state.revRange = k; render(); } }, l))),
+    strip,
+    strip ? h('p', { class: 'muted small' }, 'Bars show calories against your target. The dot under a day means you trained.') : null,
     h('div', { class: 'wgrid' },
-      tile('Meals logged', `${logged.length}/7`, logged.length < 7 ? `${7 - logged.length} day(s) empty` : 'Every day', pct(logged.length, 7)),
+      tile('Meals logged', `${logged.length}/${spanN}`, logged.length < spanN ? `${spanN - logged.length} day(s) empty` : 'Every day', pct(logged.length, spanN)),
       tile('Avg calories', logged.length ? kc(tot.kcal / logged.length) : '–', `target ${kc(c.kcal)}`, logged.length ? pct(tot.kcal / logged.length, c.kcal) : 0),
       tile('Avg protein', logged.length ? `${fmt(tot.p / logged.length)} g` : '–', `goal ${c.protein} g · ${protHit} hit`, logged.length ? pct(tot.p / logged.length, c.protein) : 0),
-      tile('Gym', `${gymN}/${c.gymPerWeek}`, gymN >= c.gymPerWeek ? 'Weekly goal met' : `${c.gymPerWeek - gymN} to go`, pct(gymN, c.gymPerWeek)),
+      tile('Gym', `${gymN}/${gymGoal}`, gymN >= gymGoal ? 'On pace' : `${gymGoal - gymN} to go`, pct(gymN, gymGoal)),
       tile('Steps', stepDays.length ? kc(stepAvg) : '–', `avg · ${stepHit} day(s) hit`, stepDays.length ? pct(stepAvg, c.steps) : 0),
-      tile('Physio', `${physioN}`, 'day(s) this week', pct(physioN, 7)),
+      tile('Physio', `${physioN}`, `of ${spanN} day(s)`, pct(physioN, spanN)),
       tile('Sleep', sleepDays.length ? `${fmt(sleepAvg)} h` : '–', sleepDays.length ? `avg · ${sleepDays.length} night(s) · target ${c.sleepH || 7} h` : 'not logged', sleepDays.length ? pct(sleepAvg, c.sleepH || 7) : 0),
-      ...(rItems.length ? [tile('Routine', `${Math.round(rAvg * 100)}%`, 'avg of items done', rAvg * 100), tile('Full days', `${rPerfect}/7`, 'every item ticked', pct(rPerfect, 7))] : []),
+      ...(rItems.length ? [tile('Routine', `${Math.round(rAvg * 100)}%`, 'avg of items done', rAvg * 100), tile('Full days', `${rPerfect}/${spanN}`, 'every item ticked', pct(rPerfect, spanN))] : []),
       tile('Water', waterDays.length ? `${(waterAvg / 1000).toFixed(1)} L` : '–', waterDays.length ? `avg per day · goal ${((c.water || 3000) / 1000).toFixed(1)} L` : 'not logged', waterDays.length ? pct(waterAvg, c.water || 3000) : 0)),
     qn ? h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Meal quality'), h('span', { class: 'muted small num' }, `${Math.round((cnt.junk / qn) * 100)}% junk`)), qbar,
       h('div', { class: 'qleg small' }, h('span', { class: 'good' }, `${cnt.good} good`), h('span', { class: 'ok' }, `${cnt.ok} okay`), h('span', { class: 'junk' }, `${cnt.junk} junk`))) : null));
@@ -1703,8 +1729,9 @@ function renderReview() {
   const calSlot = h('div', {});
   root.append(calSlot);
 
-  { // sleep and gym
-    const T = c.sleepGymH || 6; const rows = days.map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
+  { // sleep and gym (always last 7 days strip)
+    const T = c.sleepGymH || 6; const d7 = Array.from({ length: 7 }, (_, i) => addDays(t0, i - 6));
+    const rows = d7.map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
     const rows30 = Array.from({ length: 30 }, (_, i) => addDays(t0, i - 29)).map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
     const long = rows30.filter((r) => r.h >= T), short = rows30.filter((r) => r.h > 0 && r.h < T);
     const pcT = (a) => `${a.filter((r) => r.g).length} of ${a.length}`;
@@ -1865,6 +1892,36 @@ function renderReview() {
   const copiedBtn = h('button', { class: 'btn small', hidden: true, onclick: () => {
     saveCfg({ lastBackup: new Date().toISOString() }); copiedBtn.hidden = true; msg.textContent = 'Backup marked as saved.'; render();
   } }, 'I copied it');
+  const sumMonth = h('input', { type: 'month', value: t0.slice(0, 7), 'aria-label': 'Summary month' });
+  const exportMonthlySummary = () => {
+    const mo = sumMonth.value || t0.slice(0, 7);
+    const [yy, mm] = mo.split('-').map(Number); const dim = new Date(yy, mm, 0).getDate();
+    const ds = []; for (let i = 1; i <= dim; i++) { const d = `${yy}-${pad(mm)}-${pad(i)}`; if (d <= t0) ds.push(d); }
+    const ws = list('workout').filter((w) => w.date.startsWith(mo) && gymDone(w));
+    const totalSets = ws.reduce((a, w) => a + w.data.exercises.reduce((b, e) => b + e.sets.filter((q) => q.reps > 0).length, 0), 0);
+    const mDays = ds.filter((d) => mealsOn(d).length);
+    const mTot = sumMeals(mDays.flatMap(mealsOn));
+    const pHit = mDays.filter((d) => sumMeals(mealsOn(d)).p >= c.protein).length;
+    const jFree = mDays.filter((d) => !mealsOn(d).some((x) => x.data.quality === 'junk')).length;
+    const sDays = ds.filter((d) => (dayRec(d)?.data.sleepH || 0) > 0);
+    const stDays = ds.filter((d) => (dayRec(d)?.data.steps || 0) > 0);
+    const wDays = ds.filter((d) => (dayRec(d)?.data.weight || 0) > 0);
+    const avg = (a, fn) => a.length ? Math.round((a.reduce((s, x) => s + fn(x), 0) / a.length) * 10) / 10 : null;
+    const payload = {
+      app: 'ridge', version: APP_V, month: mo, generatedAt: new Date().toISOString(),
+      daysElapsed: ds.length, mealsLoggedDays: mDays.length,
+      workouts: ws.length, totalSets,
+      avgKcal: mDays.length ? Math.round(mTot.kcal / mDays.length) : null,
+      proteinHitPct: mDays.length ? Math.round((pHit / mDays.length) * 100) : null,
+      junkFreeDays: jFree,
+      avgSleepH: avg(sDays, (d) => dayRec(d).data.sleepH),
+      avgSteps: stDays.length ? Math.round(stDays.reduce((s, d) => s + dayRec(d).data.steps, 0) / stDays.length) : null,
+      avgWeightKg: avg(wDays, (d) => dayRec(d).data.weight),
+    };
+    const name = `ridge-summary-${mo}.json`; const text = JSON.stringify(payload, null, 2);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(`Saved ${name}`);
+  };
   root.append(foldCard('backup', h('div', { class: 'card' }, h('h2', {}, 'Backup and restore'),
     h('p', { class: 'muted small' }, 'Your log lives only in this browser. A backup is encrypted with your passphrase. A lost passphrase cannot be recovered.'),
     field('Passphrase', pass, nid()),
@@ -1907,6 +1964,9 @@ function renderReview() {
         b.disabled = false;
       } }, 'Restore')),
     field('Backup file to restore', file, nid()), out, copiedBtn, msg,
+    h('div', { class: 'row', style: 'gap:8px;border-top:1px solid var(--line);padding-top:10px;align-items:flex-end' },
+      h('div', { class: 'grow' }, field('Monthly summary (no meals or photos)', sumMonth, nid())),
+      h('button', { class: 'btn small', onclick: exportMonthlySummary }, 'Export JSON')),
     h('p', { class: 'small num' }, `App ${APP_V}. In this browser now: ${list('meal').length} meals, ${list('workout').length} workouts, ${list('day').length} daily entries.`),
     h('p', { class: 'muted small' }, state.memory ? 'Storage status: blocked by this browser.' : state.persisted ? 'Storage status: kept by the browser.' : 'Storage status: the browser may clear it if space runs low.'),
     h('p', { class: 'muted small' }, `Universe kit v${KIT_VERSION}`)), lb ? `Last backup ${new Date(lb).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'No backup yet'));
@@ -2161,6 +2221,27 @@ function renderBody() {
   root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Body shape'), h('button', { class: 'btn small', onclick: bodySheet }, '+ Log')),
     tiles.length ? h('div', { class: 'wgrid' }, tiles) : h('p', { class: 'empty' }, 'Measure chest, waist and biceps about once a month, at the same spot and time of day, to see your shape change.'),
     tiles.length ? h('p', { class: 'muted small' }, 'Green means the change fits muscle gain (chest and biceps up, waist steady or down). Latest eight entries shown in each trend.') : null));
+
+  { // monthly body snapshot (latest 12 months)
+    const months = [...new Set(list('day').filter((d) => ['weight', 'chest', 'waist', 'biceps'].some((k) => d.data[k] > 0)).map((d) => d.date.slice(0, 7)))].sort();
+    if (months.length) {
+      const snaps = months.map((mo) => {
+        const ds = list('day').filter((d) => d.date.startsWith(mo)).sort((a, b) => a.date.localeCompare(b.date));
+        const ws = ds.filter((d) => d.data.weight > 0);
+        const lastOf = (k) => { const f = ds.filter((d) => d.data[k] > 0); return f.length ? f[f.length - 1].data[k] : null; };
+        return { mo, w: ws.length ? R1(ws.reduce((s, d) => s + d.data.weight, 0) / ws.length) : null, c: lastOf('chest'), wa: lastOf('waist'), b: lastOf('biceps') };
+      });
+      const rows = snaps.slice(-12).reverse().map((s) => {
+        const i = snaps.indexOf(s); const prev = i > 0 ? snaps[i - 1].w : null;
+        const dw = s.w != null && prev != null ? R1(s.w - prev) : null;
+        const meas = [['C', s.c], ['W', s.wa], ['B', s.b]].filter(([, v]) => v != null).map(([l, v]) => `${l} ${fmt(v)}`).join(' · ');
+        return h('div', { class: 'item' },
+          h('div', { class: 'grow' }, h('div', { class: 'name' }, parseD(s.mo + '-01').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })), meas ? h('div', { class: 'sub num' }, meas + ' cm') : h('div', { class: 'sub' }, 'weight only')),
+          h('div', { class: 'num', style: 'text-align:right;font-weight:700' }, s.w != null ? `${fmt(s.w)} kg` : '–', dw != null ? h('div', { class: 'sub', style: 'font-weight:500' }, `${dw > 0 ? '+' : ''}${fmt(dw)}`) : null));
+      });
+      root.append(foldCard('bodymonths', h('div', { class: 'card' }, h('h2', {}, 'Monthly snapshots'), h('div', { class: 'list' }, rows)), `${Math.min(12, snaps.length)} month${snaps.length > 1 ? 's' : ''}`));
+    }
+  }
 
   const lw = latestDay('waist')?.data.waist, lc = latestDay('chest')?.data.chest, lh = latestDay('hip')?.data.hip;
   const ratios = [];
