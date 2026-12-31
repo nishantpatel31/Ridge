@@ -89,8 +89,12 @@ def check_index() -> str:
     assert "foldCard('bodymonths'" in html, "missing monthly body snapshots card"
 
     # v49 UI + Gym logger guards
-    for token in ("class: 'ghero'", "class: 'card donecard", "function burst(", "targetpill", "@keyframes viewIn", "prefers-reduced-motion"):
+    for token in ("class: 'gring'", "class: 'gstats'", "class: 'card donecard", "function burst(", "targetpill", "@keyframes viewIn", "prefers-reduced-motion"):
         assert token in html, f"missing v49 UI upgrade token: {token}"
+
+    # v50 Clean Editorial + Muscle Map + Hevy logger guards
+    for token in ("font-family:'Outfit'", "function muscleMap(", "class: 'mmap", "class: 'prevbtn", "state.gymMode", "class: 'gclock"):
+        assert token in html, f"missing v50 upgrade token: {token}"
     return m_v.group(1)
 
 
