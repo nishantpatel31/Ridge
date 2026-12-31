@@ -107,6 +107,9 @@ def check_index() -> str:
     # v53 Body tab guards
     assert 'id="wgrad"' in html, "missing shaded gradient area in weight trend"
     assert "Add height in Review" in html, "missing Body profile redirect when height unset"
+    # v54 Review + photo relock guards
+    assert "PHOTO_OPEN = false; removeSheet();" in html, "open photo sheet should close on relock"
+    assert "locked ? null : h('button', { class: 'btn small primary', onclick: () => file.click() }" in html, "+ Add should hide while photos are locked"
     return m_v.group(1)
 
 

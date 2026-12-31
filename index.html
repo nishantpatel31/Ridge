@@ -166,10 +166,10 @@ button.rowbtn:first-child { border-top: 0; }
 /* calendar */
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal .dow { text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
-.cell { min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); background: color-mix(in srgb, var(--accent) calc(var(--lv, 0) * 9%), var(--surface)); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; cursor: pointer; padding: 2px; line-height: 1.15; }
+.cell { min-height: 46px; border-radius: 12px; border: 0; background: var(--tint); background: color-mix(in srgb, var(--accent) calc(var(--lv, 0) * 9%), var(--tint)); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; cursor: pointer; padding: 2px; line-height: 1.15; }
 .cell small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 13px; }
 .cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cell.today { border-color: var(--accent); }
+.cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
 .cell[disabled] { opacity: .35; cursor: default; }
 .cell.blank { visibility: hidden; }
 .cell { min-height: 54px; gap: 4px; }
@@ -347,8 +347,8 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .card > .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .wstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wday { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.wbar { width: 100%; height: 72px; background: var(--bg); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
-.wbar i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: transparent; }
+.wbar { width: 100%; height: 72px; background: var(--tint); border-radius: 10px; display: flex; align-items: flex-end; overflow: hidden; }
+.wbar i { display: block; width: 100%; border-radius: 8px 8px 4px 4px; background: transparent; }
 .wbar i.on { background: var(--accent); }
 .wd { font-size: 12px; color: var(--muted); font-weight: 600; }
 .wday.today .wd { color: var(--accent); }
@@ -367,12 +367,12 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .qbar .good { background: var(--good); } .qbar .ok { background: var(--ok); } .qbar .junk { background: var(--junk); }
 .qleg { display: flex; gap: 14px; font-weight: 600; }
 .qleg .good { color: var(--good); } .qleg .ok { color: var(--ok); } .qleg .junk { color: var(--junk); }
-.stat { background: var(--bg); border-radius: 12px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.stat { background: var(--tint); border-radius: 14px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .stat b { font-size: 18px; }
 .stat span { font-size: 12px; color: var(--muted); }
 .checks { display: flex; flex-direction: column; gap: 6px; }
 .cal .cell { position: relative; background: transparent; border-color: transparent; min-height: 52px; }
-.cal .cell.today { border-color: var(--accent); }
+.cal .cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
 .cal .cell.full { background: var(--accent-soft); }
 .cal .cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ring { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; transform: translate(-50%, -50%); fill: none; pointer-events: none; }
@@ -773,7 +773,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v53';
+const APP_V = 'v54';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -2121,7 +2121,7 @@ function renderReview() {
   })) : null;
   const qn = allMeals.length;
   const qbar = qn ? h('div', { class: 'qbar' }, ['good', 'ok', 'junk'].map((q) => cnt[q] ? h('i', { class: q, style: `flex:${cnt[q]}` }) : null)) : null;
-  root.append(h('div', { class: 'card' },
+  root.append(h('div', { class: 'card hero' },
     h('div', { class: 'row between' }, h('h2', {}, rngLabel), h('span', { class: 'muted small' }, `${spanN} day${spanN === 1 ? '' : 's'}`)),
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Summary range' }, [['7', '7d'], ['30', '30d'], ['90', '90d'], ['year', 'Year']].map(([k, l]) => h('button', { 'aria-pressed': String(rng === k), onclick: () => { state.revRange = k; render(); } }, l))),
     strip,
@@ -2736,7 +2736,7 @@ function photosCard() {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { const img = await photoResize(f); create('photo', todayS(), { img }); toast('Photo saved on this phone'); render(); } catch { toast('Could not read that photo'); }
   } });
-  const head = h('div', { class: 'row between' }, h('h2', {}, 'Progress photos', ps.length ? h('span', { class: 'count' }, ps.length) : null), h('button', { class: 'btn small primary', onclick: () => file.click() }, '+ Add'));
+  const head = h('div', { class: 'row between' }, h('h2', {}, 'Progress photos', ps.length ? h('span', { class: 'count' }, ps.length) : null), locked ? null : h('button', { class: 'btn small primary', onclick: () => file.click() }, '+ Add'));
   if (locked) return h('div', { class: 'card' }, head, file,
     h('div', { class: 'lockbox' }, h('b', {}, '🔒 Photos are locked'), h('span', { class: 'muted small' }, ps.length ? `${ps.length} photo${ps.length > 1 ? 's' : ''} hidden` : 'Nothing hidden yet'), h('button', { class: 'btn', onclick: () => pinSheet('unlock') }, 'Unlock with PIN')));
   const thumb = (p) => h('button', { class: 'thumb', 'aria-label': `Open photo from ${dayLabel(p.date)}`, onclick: () => photoSheet(p) }, h('img', { src: p.data.img, alt: '', loading: 'lazy' }), h('span', {}, parseD(p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
@@ -2789,7 +2789,7 @@ async function wake(on) {
   } catch { /* not allowed or not supported */ }
 }
 const wantWake = () => state.tab === 'gym' && !!workoutOn(state.date);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (PHOTO_OPEN) { PHOTO_OPEN = false; } } else { wake(wantWake()); if (state.tab === 'body') render(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (PHOTO_OPEN) { PHOTO_OPEN = false; removeSheet(); } } else { wake(wantWake()); if (state.tab === 'body') render(); } });
 function render() {
   const app = document.getElementById('app');
   if (state.tab !== 'body') PHOTO_OPEN = false;
