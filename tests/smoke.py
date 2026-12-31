@@ -95,6 +95,10 @@ def check_index() -> str:
     # v50 Clean Editorial + Muscle Map + Hevy logger guards
     for token in ("font-family:'Outfit'", "function muscleMap(", "class: 'mmap", "class: 'prevbtn", "state.gymMode", "class: 'gclock"):
         assert token in html, f"missing v50 upgrade token: {token}"
+
+    # v51 Today tab editorial polish guards
+    for token in ("class: 'qstrip'", "class: 'qtap'", "class: 'slotic'", "class: 'qdot ", "class: 'tic "):
+        assert token in html, f"missing v51 Today upgrade token: {token}"
     return m_v.group(1)
 
 
