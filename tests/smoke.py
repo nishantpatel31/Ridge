@@ -99,6 +99,10 @@ def check_index() -> str:
     # v51 Today tab editorial polish guards
     for token in ("class: 'qstrip'", "class: 'qtap'", "class: 'slotic'", "class: 'qdot ", "class: 'tic "):
         assert token in html, f"missing v51 Today upgrade token: {token}"
+
+    # v52 Food tab guards
+    for token in ("class: 'mbar'", "state.foodSort"):
+        assert token in html, f"missing v52 Food upgrade token: {token}"
     return m_v.group(1)
 
 
