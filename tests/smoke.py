@@ -103,6 +103,10 @@ def check_index() -> str:
     # v52 Food tab guards
     for token in ("class: 'mbar'", "state.foodSort"):
         assert token in html, f"missing v52 Food upgrade token: {token}"
+
+    # v53 Body tab guards
+    assert 'id="wgrad"' in html, "missing shaded gradient area in weight trend"
+    assert "Add height in Review" in html, "missing Body profile redirect when height unset"
     return m_v.group(1)
 
 
