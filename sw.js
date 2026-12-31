@@ -1,4 +1,4 @@
-const CACHE = 'ridge-v47';
+const CACHE = 'ridge-v48';
 const ASSETS = [
   './',
   './index.html',
@@ -27,6 +27,21 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const path = new URL(req.url).pathname;
+  const isDoc = req.mode === 'navigate' || path.endsWith('/') || path.endsWith('/index.html');
+  if (isDoc) {
+    // Network-first for HTML so pushed updates show up immediately when online.
+    e.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
       if (res && res.ok) {
@@ -34,6 +49,6 @@ self.addEventListener('fetch', (e) => {
         caches.open(CACHE).then((c) => c.put(req, copy));
       }
       return res;
-    }).catch(() => caches.match('./index.html')))
+    }))
   );
 });

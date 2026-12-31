@@ -50,7 +50,7 @@ def check_index() -> str:
     m_v = re.search(r"const\s+APP_V\s*=\s*'([^']+)'", html)
     assert m_v, "index.html missing APP_V"
     assert "const KIT_VERSION = '" in html, "index.html missing KIT_VERSION"
-    assert "serviceWorker.register('./sw.js')" in html, "index.html missing sw.js registration"
+    assert "serviceWorker.register('./sw.js', { updateViaCache: 'none' })" in html, "index.html missing sw.js registration"
     assert "Update ready" in html, "index.html missing update-ready banner"
 
     # Guard against iOS Safari auto-zoom on editable inputs (< 16px)
