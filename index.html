@@ -95,7 +95,7 @@ button { font: inherit; }
 .btn[disabled] { opacity: .45; cursor: default; }
 .btn.icon { width: 44px; padding: 0; }
 .btn[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-contrast); border-color: transparent; }
-input, select, textarea { font: inherit; font-size: 15px; min-height: 42px; width: 100%; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-width: 0; }
+input, select, textarea { font: inherit; font-size: 16px; min-height: 42px; width: 100%; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-width: 0; }
 input[type="file"] { padding: 9px 12px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -240,7 +240,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .excard h3 { font-size: 14.5px; line-height: 1.25; margin: 0; }
 .excard .muted.small { font-size: 12px; margin: 0; }
 .excard .sets { grid-template-columns: 22px 1fr 1fr 32px; gap: 4px 8px; }
-.excard .sets input { min-height: 36px; height: 36px; font-size: 14px; padding: 0 10px; }
+.excard .sets input { min-height: 36px; height: 36px; font-size: 16px; padding: 0 10px; }
 .excard .sets .btn.icon { min-height: 32px; min-width: 32px; }
 .mus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .mgrp { background: var(--good-soft); color: var(--good); font-weight: 700; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; }
@@ -264,7 +264,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .stp { display: flex; align-items: center; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
 .stp button { flex: none; width: 30px; height: 36px; border: 0; background: transparent; color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
 .stp button:active { background: var(--good-soft); }
-.stp input { flex: 1; min-width: 0; width: 100%; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; font-size: 15px; font-weight: 600; -moz-appearance: textfield; appearance: textfield; }
+.stp input { flex: 1; min-width: 0; width: 100%; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; font-size: 16px; font-weight: 600; -moz-appearance: textfield; appearance: textfield; }
 .stp input::-webkit-outer-spin-button, .stp input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .stp input::placeholder { color: var(--muted); font-weight: 500; opacity: .7; }
 .excard .sets .btn.okbtn { background: var(--good-soft); color: var(--good); border-color: transparent; font-weight: 700; }
@@ -626,8 +626,8 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v43';
-const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92 };
+const APP_V = 'v45';
+const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
   'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
@@ -808,7 +808,15 @@ function lastSession(name, before) {
   }
   return null;
 }
-function topSet(sets) { return sets.reduce((b, s) => (!b || s.reps > b.reps || (s.reps === b.reps && (s.kg || 0) > (b.kg || 0)) ? s : b), null); }
+const setScore = (s) => ((s.kg || 0) > 0 ? s.kg * (1 + s.reps / 30) : s.reps);
+function topSet(sets) {
+  return sets.reduce((b, s) => {
+    if (!b) return s;
+    const bs = setScore(b), ss = setScore(s);
+    if (ss !== bs) return ss > bs ? s : b;
+    return (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b;
+  }, null);
+}
 function checks(date) {
   const c = cfg(); const ms = mealsOn(date); const t = sumMeals(ms); const d = dayRec(date);
   return {
@@ -817,7 +825,6 @@ function checks(date) {
   };
 }
 const CHECK_LABELS = { meals: 'Meals logged (2 or more)', protein: 'Protein at target', gym: 'Gym session', physio: 'Physio', steps: 'Steps at goal' };
-const score = (date) => Object.values(checks(date)).filter(Boolean).length;
 
 /* ============ UI pieces ============ */
 const layer = document.getElementById('layer');
@@ -1241,32 +1248,32 @@ function renderToday() {
   const gm = workoutOn(date);
   const stepsNow = dr?.data.steps || 0;
   const lw = latestDay('weight'); const dAgo = lw ? Math.round((new Date(todayS() + 'T00:00:00') - new Date(lw.date + 'T00:00:00')) / 864e5) : null;
-  const sRec = list('settings')[0]; const setCfgKey = (patch) => { if (sRec) { sRec.data = { ...sRec.data, ...patch }; persist(sRec); } };
+  const sRec = list('settings')[0];
   const tm = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   const tm24 = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const sleepHrs = c.sleepH || 7;
   let bedAt = sRec?.data.bedAt ? new Date(sRec.data.bedAt) : null; if (bedAt && Date.now() - bedAt.getTime() > 16 * 36e5) bedAt = null;
+  const todaySleep = dr?.data.sleepH > 0 ? dr.data.sleepH : 0;
   const lastSleep = list('day').filter((d) => d.data.sleepH > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const saveSleep = (hrs, bedTxt) => { setDay(date, { sleepH: hrs, bedTime: bedTxt }); };
   const numSheet = (title, label, cur, key, step) => {
     const inp = h('input', { type: 'number', inputmode: step ? 'decimal' : 'numeric', min: '0', step: step || '1', value: cur ?? '', 'aria-label': label });
     const save = () => { const v = num(inp.value); setDay(date, { [key]: v > 0 ? v : (key === 'weight' ? undefined : 0) }); closeSheet(); render(); };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     openSheet(title, h('div', { class: 'stack' }, field(label, inp, nid()), h('button', { class: 'btn primary', onclick: save }, 'Save')));
   };
-  const manualSleep = () => sleepSheet(date);
   const wml = dr?.data.water || 0; const wT = c.water || 3000;
   const L = (ml) => (ml / 1000).toFixed(2).replace(/\.?0+$/, '') || '0';
   const tile = (label, value, sub, p, actions, onTap) => h('div', { class: 'ttile' },
     h(onTap ? 'button' : 'div', onTap ? { class: 'tbody', onclick: onTap } : { class: 'tbody' }, h('span', { class: 'wl' }, label), h('b', { class: 'num' }, value), h('span', { class: 'ws' }, sub)),
     p != null ? h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(0, Math.min(100, p))}%` })) : null, actions);
+  const sleepSub = todaySleep ? `target ${sleepHrs} h` : (lastSleep ? `last ${fmt(lastSleep.data.sleepH)} h (${dayLabel(lastSleep.date).split(',')[0]})` : `target ${sleepHrs} h`);
   const sleepTile = bedAt
     ? tile('In bed since', tm(bedAt), 'Tap when you wake', null, h('div', { class: 'row' },
-      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; setCfgKey({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } setDay(date, { sleepH: hrs, bedTime: `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`, wakeTime: tm24(new Date()) }); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
-      h('button', { class: 'btn small icon', 'aria-label': 'Cancel bedtime', onclick: () => { setCfgKey({ bedAt: null }); render(); } }, '✕')))
-    : tile('Sleep', lastSleep ? `${fmt(lastSleep.data.sleepH)} h` : '–', lastSleep ? `last ${dayLabel(lastSleep.date).split(',')[0]} · target ${sleepHrs} h` : `target ${sleepHrs} h`, lastSleep ? (lastSleep.data.sleepH / sleepHrs) * 100 : 0, h('div', { class: 'row' },
-      h('button', { class: 'btn small grow', onclick: () => { setCfgKey({ bedAt: new Date().toISOString() }); render(); } }, 'Bed now'),
-      h('button', { class: 'btn small grow', onclick: manualSleep }, 'Log')));
+      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; saveCfg({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } setDay(todayS(), { sleepH: hrs, bedTime: `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`, wakeTime: tm24(new Date()) }); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
+      h('button', { class: 'btn small icon', 'aria-label': 'Cancel bedtime', onclick: () => { saveCfg({ bedAt: null }); render(); } }, '✕')))
+    : tile('Sleep', todaySleep ? `${fmt(todaySleep)} h` : '–', sleepSub, (todaySleep / sleepHrs) * 100, h('div', { class: 'row' },
+      h('button', { class: 'btn small grow', onclick: () => { saveCfg({ bedAt: new Date().toISOString() }); render(); } }, 'Bed now'),
+      h('button', { class: 'btn small grow', onclick: () => sleepSheet(date) }, 'Log')));
   root.append(h('div', { class: 'tgrid' },
     tile('Water', `${L(wml)} L`, `goal ${L(wT)} L`, (wml / wT) * 100, h('div', { class: 'row' },
       h('button', { class: 'btn small grow', onclick: () => { setDay(date, { water: wml + 250 }); render(); } }, '+250'),
@@ -1288,7 +1295,11 @@ function exSessions(name, upTo) {
   }).filter(Boolean);
 }
 const REST = { end: 0, el: null, label: null, fill: null, timer: null, doneAt: 0 };
-const restSec = () => { try { const v = localStorage.getItem('restSec'); return v === null ? 90 : Number(v); } catch { return 90; } };
+const restSec = () => {
+  const s = list('settings')[0]?.data;
+  if (s && s.restSec != null) return Number(s.restSec);
+  try { const v = localStorage.getItem('restSec'); return v === null ? 90 : Number(v); } catch { return 90; }
+};
 function beep() { try { const A = new (window.AudioContext || window.webkitAudioContext)(); const o = A.createOscillator(), g = A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.2, A.currentTime); o.start(); o.stop(A.currentTime + 0.3); } catch { /* sound not allowed */ } }
 function restEnsure() {
   if (REST.el) return;
@@ -1400,7 +1411,6 @@ function exerciseSheet(date) {
   openSheet('Exercise library', h('div', { class: 'stack' }, head, box, h('div', { class: 'row' }, own, h('button', { class: 'btn', onclick: () => { const n = own.value.trim(); if (!n) return; add(n); own.value = ''; } }, 'Add'))));
 }
 
-const FULL_DEFAULT = ['Dumbbell bench press, flat', 'Incline dumbbell press', 'Lat pulldown', 'Seated row', 'Dumbbell shoulder press', 'Barbell curl, medium grip', 'Two-hand dumbbell triceps extension', 'Plank'];
 const PART_DEFAULT = {
   'Chest': ['Dumbbell bench press, flat', 'Incline dumbbell press', 'Decline dumbbell press'],
   'Back': ['Lat pulldown', 'Seated row', 'One-arm dumbbell row'],
@@ -1414,7 +1424,7 @@ function startWorkout(date, names, label) {
   render();
 }
 function startFullBody(date) {
-  if (!planNames().length) FULL_DEFAULT.forEach((n) => create('exercise', todayS(), { name: n }));
+  if (!planNames().length) STARTER_EX.forEach((n) => create('exercise', todayS(), { name: n }));
   startWorkout(date, planNames(), 'Full body');
 }
 function bodyPartSheet(date) {
@@ -1501,7 +1511,7 @@ function renderGym() {
       let hint = 'First time. Kg 0 = bodyweight.';
       if (last) { const top = topSet(last.sets); hint = `Last time (${dayLabel(last.date)}): ${last.sets.map((s) => s.reps).join(', ')} reps${top.kg ? ' at ' + top.kg + ' kg' : ''}. Aim for ${top.reps + 1} reps.`; }
       const hist = exSessions(ex.name, addDays(date, -1)); let plateau = false;
-      if (hist.length >= 3) { const l3 = hist.slice(-3); plateau = l3.every((x) => x.top.reps <= l3[0].top.reps && (x.top.kg || 0) <= (l3[0].top.kg || 0)); }
+      if (hist.length >= 3) { const l3 = hist.slice(-3); plateau = l3.every((x) => setScore(x.top) <= setScore(l3[0].top)); }
       const fs = (q) => q.kg ? `${q.reps}×${q.kg}` : String(q.reps);
       const open = state.openEx === ex.name;
       const mu = muscleOf(ex.name);
@@ -1555,7 +1565,7 @@ function renderGym() {
           h('p', { class: 'muted small' }, hint),
           plateau ? h('div', { class: 'notice' }, 'No progress in 3 sessions. Try one more rep, a little more weight, or slower reps.') : null,
           histRows.length ? h('div', { class: 'exhist' }, h('span', { class: 'wl' }, 'Previous sessions'), histRows.map((x) => h('div', { class: 'row between' }, h('span', { class: 'small' }, dayLabel(x.date)), h('span', { class: 'small num' }, x.sets.map(fs).join('  '))))) : null,
-          hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Progress over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => x.top.reps + (x.top.kg || 0) / 100)))) : null,
+          hist.length > 1 ? h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'muted small grow' }, `Progress over ${hist.length} sessions`), h('div', { style: 'width:110px' }, spark(hist.slice(-8).map((x) => setScore(x.top))))) : null,
           grid,
           h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
             h('button', { class: 'btn small', onclick: () => { ex.sets.push({ reps: null, kg: null }); persist(w); render(); } }, '+ Add set'),
@@ -1569,7 +1579,7 @@ function renderGym() {
       h('button', { class: 'btn grow', onclick: () => workoutImportSheet(date) }, 'Paste')));
     const rs = restSec();
     root.append(foldCard('gymrest', h('div', { class: 'card' }, h('h2', {}, 'Rest timer and how it felt'),
-      h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer'), h('div', { class: 'row', style: 'gap:6px' }, [0, 60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n === 0 ? 'Off' : n >= 120 ? `${n / 60}m` : `${n}s`)))),
+      h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer'), h('div', { class: 'row', style: 'gap:6px' }, [0, 60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { saveCfg({ restSec: n }); try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n === 0 ? 'Off' : n >= 120 ? `${n / 60}m` : `${n}s`)))),
       h('span', { class: 'wl' }, 'How did your knees and feet feel?'),
       h('div', { class: 'row' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l)))), rs ? `Rest ${rs >= 120 ? rs / 60 + 'm' : rs + 's'}` : 'Rest timer off'));
   }
@@ -1683,6 +1693,9 @@ function renderReview() {
     qn ? h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Meal quality'), h('span', { class: 'muted small num' }, `${Math.round((cnt.junk / qn) * 100)}% junk`)), qbar,
       h('div', { class: 'qleg small' }, h('span', { class: 'good' }, `${cnt.good} good`), h('span', { class: 'ok' }, `${cnt.ok} okay`), h('span', { class: 'junk' }, `${cnt.junk} junk`))) : null));
 
+  const calSlot = h('div', {});
+  root.append(calSlot);
+
   { // sleep and gym
     const T = c.sleepGymH || 6; const rows = days.map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
     const rows30 = Array.from({ length: 30 }, (_, i) => addDays(t0, i - 29)).map((d) => ({ d, h: dayRec(d)?.data.sleepH || 0, g: gymDone(workoutOn(d)) }));
@@ -1719,9 +1732,17 @@ function renderReview() {
     return { n, pts };
   }).filter((p) => p.pts.length);
   if (prog.length) root.append(h('div', { class: 'card' }, h('h2', {}, 'Strength progress'), h('p', { class: 'muted small' }, 'Top set of each session, oldest to newest.'),
-    h('div', { class: 'list' }, prog.map(({ n, pts }) => { const first = pts[0], last = pts[pts.length - 1]; const d = last.reps - first.reps;
-      return h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, n), h('div', { class: 'sub num' }, pts.slice(-5).map((p) => p.reps).join(' → ') + ' reps' + (last.kg ? ` at ${last.kg} kg` : ''))),
-        h('span', { class: 'pill ' + (d > 0 ? 'good' : 'ok'), style: pts.length < 2 ? 'display:none' : null }, (d > 0 ? '+' : '') + d)); }))));
+    h('div', { class: 'list' }, prog.map(({ n, pts }) => {
+      const first = pts[0], last = pts[pts.length - 1];
+      const weighted = (first.kg || 0) > 0 || (last.kg || 0) > 0;
+      const dKg = Math.round(((last.kg || 0) - (first.kg || 0)) * 10) / 10;
+      const dR = last.reps - first.reps;
+      const up = setScore(last) > setScore(first);
+      const pillTxt = weighted ? (dKg !== 0 ? `${dKg > 0 ? '+' : ''}${fmt(dKg)} kg` : `${dR > 0 ? '+' : ''}${dR} reps`) : `${dR > 0 ? '+' : ''}${dR}`;
+      const subTxt = weighted ? pts.slice(-5).map((p) => p.kg ? `${p.reps}×${fmt(p.kg)}` : String(p.reps)).join(' → ') + ' kg' : pts.slice(-5).map((p) => p.reps).join(' → ') + ' reps';
+      return h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, n), h('div', { class: 'sub num' }, subTxt)),
+        h('span', { class: 'pill ' + (up ? 'good' : 'ok'), style: pts.length < 2 ? 'display:none' : null }, pillTxt));
+    }))));
 
   // calendar
   const KEYS = ['meals', 'protein', 'gym', 'physio', 'steps'];
@@ -1806,7 +1827,7 @@ function renderReview() {
       done.length ? h('div', { class: 'list' }, done.map((e) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, e.n), h('div', { class: 'sub num' }, e.s.map((x) => `${x.reps}${x.kg ? '×' + x.kg + ' kg' : ''}`).join(', ')))))) : null,
       h('button', { class: 'btn', onclick: () => { state.date = ds; state.tab = 'today'; render(); window.scrollTo(0, 0); } }, 'Open this day')));
   }
-  root.insertBefore(calCard, root.children[2]);
+  calSlot.replaceWith(calCard);
 
 
   // targets
@@ -1826,12 +1847,15 @@ function renderReview() {
   root.append(foldCard('display', h('div', { class: 'card' }, h('h2', {}, 'Text size'),
     h('p', { class: 'muted small' }, 'Makes everything in the app smaller or larger.'),
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Text size' }, [['Smaller', 0.85], ['Small', 0.92], ['Normal', 1]].map(([l, v]) => h('button', { 'aria-pressed': String((Number(cfg().zoom) || 1) === v), onclick: () => { saveCfg({ zoom: v }); render(); } }, l)))), `${Math.round((Number(cfg().zoom) || 1) * 100)}%`));
+  const copiedBtn = h('button', { class: 'btn small', hidden: true, onclick: () => {
+    saveCfg({ lastBackup: new Date().toISOString() }); copiedBtn.hidden = true; msg.textContent = 'Backup marked as saved.'; render();
+  } }, 'I copied it');
   root.append(foldCard('backup', h('div', { class: 'card' }, h('h2', {}, 'Backup and restore'),
     h('p', { class: 'muted small' }, 'Your log lives only in this browser. A backup is encrypted with your passphrase. A lost passphrase cannot be recovered.'),
     field('Passphrase', pass, nid()),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn primary grow', onclick: async (ev) => {
-        const b = ev.currentTarget; b.disabled = true; msg.textContent = 'Encrypting…';
+        const b = ev.currentTarget; b.disabled = true; msg.textContent = 'Encrypting…'; copiedBtn.hidden = true;
         try {
           const text = await S.exportBackup(pass.value);
           const name = `backup-${todayS()}.ubk.txt`;
@@ -1839,11 +1863,13 @@ function renderReview() {
           let saved = false;
           if (dl) { try { await dl.save({ filename: name, data: text }); saved = true; } catch (e) { if (e?.code === 'declined') { msg.textContent = 'Not saved.'; b.disabled = false; return; } } }
           if (!saved) {
-            try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { /* the text box below is the fallback */ }
-            out.hidden = false; out.value = text; msg.textContent = 'If the file did not download, copy this text into a note named ' + name + '.';
+            let triggered = false;
+            try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); triggered = true; } catch { /* the text box below is the fallback */ }
+            out.hidden = false; out.value = text;
+            if (triggered) { saveCfg({ lastBackup: new Date().toISOString() }); msg.textContent = 'Backup download started. If the file did not save, copy the text below into a note named ' + name + '.'; }
+            else { copiedBtn.hidden = false; msg.textContent = 'Copy this text into a note named ' + name + ', then tap "I copied it".'; }
           }
-          else msg.textContent = 'Backup saved.';
-          const r = list('settings')[0]; if (r) { r.data = { ...r.data, lastBackup: new Date().toISOString() }; persist(r); }
+          else { saveCfg({ lastBackup: new Date().toISOString() }); msg.textContent = 'Backup saved.'; }
         } catch (e) { msg.textContent = e.message; }
         b.disabled = false;
       } }, 'Save backup'),
@@ -1852,7 +1878,7 @@ function renderReview() {
         try {
           const text = await S.exportBackup(pass.value); const name = `backup-${todayS()}.ubk.txt`;
           await navigator.share({ files: [new File([text], name, { type: 'text/plain' })], title: name });
-          const r = list('settings')[0]; if (r) { r.data = { ...r.data, lastBackup: new Date().toISOString() }; persist(r); }
+          saveCfg({ lastBackup: new Date().toISOString() });
           msg.textContent = 'Shared. Keep that copy somewhere outside this phone, like Drive or email.'; render();
         } catch (e) { msg.textContent = e?.name === 'AbortError' ? 'Share cancelled.' : e.message; }
         b.disabled = false;
@@ -1865,7 +1891,7 @@ function renderReview() {
         catch (e) { msg.textContent = e.message; }
         b.disabled = false;
       } }, 'Restore')),
-    field('Backup file to restore', file, nid()), out, msg,
+    field('Backup file to restore', file, nid()), out, copiedBtn, msg,
     h('p', { class: 'small num' }, `App ${APP_V}. In this browser now: ${list('meal').length} meals, ${list('workout').length} workouts, ${list('day').length} daily entries.`),
     h('p', { class: 'muted small' }, state.memory ? 'Storage status: blocked by this browser.' : state.persisted ? 'Storage status: kept by the browser.' : 'Storage status: the browser may clear it if space runs low.'),
     h('p', { class: 'muted small' }, `Universe kit v${KIT_VERSION}`)), lb ? `Last backup ${new Date(lb).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'No backup yet'));
@@ -2176,7 +2202,10 @@ function pinSheet(mode) { // 'set' | 'unlock' | 'remove'
       } }, mode === 'remove' ? 'Remove lock' : 'Unlock'),
       h('button', { class: 'btn danger', onclick: () => {
         if (!confirm('Delete ALL progress photos and the PIN? This cannot be undone.')) return;
-        list('photo').forEach((p) => drop(p, 'Photo')); saveCfg({ photoPin: null }); PHOTO_OPEN = false; closeSheet(); render();
+        const ps = list('photo'); const n = ps.length;
+        state.by.photo = []; ps.forEach((p) => enqueue(() => S.remove(p.id)));
+        saveCfg({ photoPin: null }); PHOTO_OPEN = false; closeSheet(); render();
+        toast(n ? `Deleted ${n} photo${n > 1 ? 's' : ''} and removed PIN` : 'Removed PIN');
       } }, 'Forgot PIN: delete photos'));
   }
   openSheet(mode === 'set' ? 'Set photo PIN' : mode === 'remove' ? 'Remove PIN' : 'Unlock photos', body);
@@ -2263,7 +2292,18 @@ function render() {
 
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    if (document.getElementById('sw-update-btn')) return;
+    const b = document.createElement('button');
+    b.id = 'sw-update-btn';
+    b.textContent = 'Update ready · tap to refresh';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:70;border:0;border-radius:99px;padding:12px 18px;font:700 14px var(--font);background:var(--accent-fill);color:var(--accent-contrast);box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:pointer';
+    b.onclick = () => location.reload();
+    document.body.appendChild(b);
+  });
+  addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
 </script>
 </body>

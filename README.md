@@ -9,6 +9,9 @@ Private, local-first food, gym, steps and physio log. One static page, no server
 ## Run locally
     python3 -m http.server 8000   # then open http://localhost:8000
 
+## Smoke check
+    python3 tests/smoke.py
+
 ## Host
 Any static host works. Give this app its own address (not a path under another app's address),
 so its stored data stays separate from the other apps.
