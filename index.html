@@ -626,7 +626,7 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v45';
+const APP_V = 'v46';
 const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90 };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
@@ -1191,11 +1191,14 @@ function renderToday() {
   const recs = list('recipe');
   if (recs.length) {
     root.append(h('div', { class: 'quick' }, h('span', { class: 'eyebrow' }, 'One tap'),
-      h('div', { class: 'chips' }, recs.map((r) => h('button', { class: 'chip', onclick: () => {
-        const { t: ct, items } = calcRows(r.data.items);
-        create('meal', date, { name: r.data.name, slot: r.data.slot || defaultSlot(), quality: r.data.quality || 'good', kcal: ct.kcal, p: ct.p, c: ct.c, f: ct.f, items, est: false }, ['food']);
-        render(); toast(`Logged ${r.data.name}`);
-      } }, '+ ' + r.data.name)))));
+      h('div', { class: 'chips' }, recs.map((r) => {
+        const { t: ct } = calcRows(r.data.items);
+        return h('button', { class: 'chip', onclick: () => {
+          const { t: ct2, items } = calcRows(r.data.items);
+          create('meal', date, { name: r.data.name, slot: r.data.slot || defaultSlot(), quality: r.data.quality || 'good', kcal: ct2.kcal, p: ct2.p, c: ct2.c, f: ct2.f, items, est: false }, ['food']);
+          render(); toast(`Logged ${r.data.name}`);
+        } }, `+ ${r.data.name} · ${kc(ct.kcal)} · ${fmt(ct.p)}g P`);
+      }))));
   }
 
   const pLeft = c.protein - t.p;
@@ -1229,20 +1232,26 @@ function renderToday() {
   mealsCard.append(lst);
   root.append(mealsCard);
 
-  { // routine checklist
+  { // routine checklist (folded closed by default so Today stays short)
     const items = routineItems(); const done = new Set(dr?.data.routineDone || []);
-    if (!items.length) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Routine'), h('button', { class: 'btn small', onclick: routineSheet }, 'Set up')), h('p', { class: 'empty', style: 'margin:0' }, 'Put your daily schedule here as a checklist. Type it in or paste it once.')));
-    else {
+    if (!items.length) {
+      root.append(foldCard('routine', h('div', { class: 'card' }, h('h2', {}, 'Routine'),
+        h('p', { class: 'empty', style: 'margin:0' }, 'Put your daily schedule here as a checklist (or keep life habits in Roar).'),
+        h('button', { class: 'btn small', onclick: routineSheet }, 'Set up')), 'Optional · tap to set up'));
+    } else {
+      const doneN = items.filter((r) => done.has(r.id)).length;
       const nowM = date === todayS() ? new Date().getHours() * 60 + new Date().getMinutes() : -1;
       const open = items.filter((r) => !done.has(r.id)); const nextIdx = open.findIndex((r) => r.data.start != null && r.data.start >= nowM - 20);
       const shown = state.routineAll ? items : open.slice(Math.max(0, nextIdx < 0 ? 0 : nextIdx), (nextIdx < 0 ? 0 : nextIdx) + 4);
       const nextId = (nextIdx >= 0 ? open[nextIdx] : open[0])?.id;
       const row = (r) => h('button', { class: 'rrow' + (done.has(r.id) ? ' done' : ''), role: 'checkbox', 'aria-checked': String(done.has(r.id)), onclick: () => { const nd = new Set(done); nd.has(r.id) ? nd.delete(r.id) : nd.add(r.id); setDay(date, { routineDone: [...nd] }); render(); } },
         h('i', { class: 'rbox', 'aria-hidden': 'true' }, done.has(r.id) ? '✓' : ''), h('span', { class: 'rt num' }, r.data.start != null ? fmtMin(r.data.start) : 'any time'), h('span', { class: 'grow' }, r.data.title), r.id === nextId && !done.has(r.id) ? h('span', { class: 'pill ok' }, 'Next') : null);
-      root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Routine', h('span', { class: 'count' }, `${items.filter((r) => done.has(r.id)).length}/${items.length}`)), h('button', { class: 'btn small', onclick: routineSheet }, 'Edit')),
-        h('div', { class: 'bar' }, h('i', { style: `width:${(items.filter((r) => done.has(r.id)).length / items.length) * 100}%` })),
+      root.append(foldCard('routine', h('div', { class: 'card' }, h('h2', {}, 'Routine'),
+        h('div', { class: 'bar' }, h('i', { style: `width:${(doneN / items.length) * 100}%` })),
         shown.length ? h('div', { class: 'rlist' }, shown.map(row)) : h('p', { class: 'empty', style: 'margin:0' }, 'Everything is ticked off for today.'),
-        h('button', { class: 'btn small', onclick: () => { state.routineAll = !state.routineAll; render(); } }, state.routineAll ? 'Show next only' : `Show all ${items.length}`)));
+        h('div', { class: 'row', style: 'gap:8px' },
+          h('button', { class: 'btn small grow', onclick: () => { state.routineAll = !state.routineAll; render(); } }, state.routineAll ? 'Show next only' : `Show all ${items.length}`),
+          h('button', { class: 'btn small', onclick: routineSheet }, 'Edit'))), `${doneN}/${items.length} done`));
     }
   }
   const gm = workoutOn(date);
@@ -1593,8 +1602,6 @@ function renderGym() {
   if (pl.length) planCard.append(h('div', { class: 'list' }, pl.map((e) => h('div', { class: 'item' }, h('div', { class: 'grow name' }, e.data.name), h('button', { class: 'btn small icon ghost', 'aria-label': 'Remove ' + e.data.name, onclick: () => drop(e, e.data.name) }, '✕')))));
   const pIn = h('input', { type: 'text', list: 'exlist', placeholder: 'New exercise' });
   planCard.append(h('div', { class: 'row' }, pIn, h('button', { class: 'btn', onclick: () => { const n = pIn.value.trim(); if (!n) return; create('exercise', todayS(), { name: n }); render(); } }, 'Add')));
-  const sugg = STARTER_EX.filter((n) => !planNames().includes(n));
-  if (sugg.length) planCard.append(h('span', { class: 'lbl' }, 'Quick add'), h('div', { class: 'chips' }, sugg.map((n) => h('button', { class: 'chip', onclick: () => { create('exercise', todayS(), { name: n }); render(); } }, '+ ' + n))));
   planCard.append(h('button', { class: 'btn', onclick: () => exerciseSheet(date) }, 'Browse the full exercise list'));
   root.append(foldCard('gymplan', planCard, `${planNames().length || STARTER_EX.length} exercises`));
   if (state.scrollEx) { const n = state.scrollEx; state.scrollEx = null; requestAnimationFrame(() => { [...document.querySelectorAll('[data-ex]')].find((x) => x.dataset.ex === n)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); }
@@ -1838,6 +1845,14 @@ function renderReview() {
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('water', 'Water ml')), h('div', { class: 'grow' }, tg('sleepH', 'Sleep hours'))),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, tg('sleepGymH', 'Train as planned from (h sleep)')), h('div', { class: 'grow' }))), `${kc(c.kcal)} kcal · ${c.protein} g protein · ${kc(c.steps)} steps`));
 
+  const profSub = [c.heightCm ? `${fmt(c.heightCm)} cm` : '', c.age ? `${c.age} y` : '', c.sex || ''].filter(Boolean).join(' · ') || 'Not set';
+  root.append(foldCard('profile', h('div', { class: 'card' }, h('h2', {}, 'Body profile'),
+    h('p', { class: 'muted small' }, 'Used for BMI and body fat estimates. Rarely needs changing.'),
+    h('div', { class: 'row' },
+      h('div', { class: 'grow' }, field('Height, cm', h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: c.heightCm ?? '', onchange: (e) => { const v = num(e.target.value); if (v > 0) { saveCfg({ heightCm: v }); toast('Saved'); } } }), nid())),
+      h('div', { class: 'grow' }, field('Age', h('input', { type: 'number', inputmode: 'numeric', min: '0', value: c.age ?? '', onchange: (e) => { const v = num(e.target.value); if (v > 0) { saveCfg({ age: v }); toast('Saved'); } } }), nid()))),
+    field('Sex (for the formulas)', h('select', { onchange: (e) => { saveCfg({ sex: e.target.value }); toast('Saved'); } }, [['', 'Choose…'], ['male', 'Male'], ['female', 'Female']].map(([v, l]) => h('option', { value: v, selected: (c.sex || '') === v }, l))), nid())), profSub));
+
   // backup
   const pass = h('input', { type: 'password', autocomplete: 'off', placeholder: 'At least 8 characters' });
   const msg = h('p', { class: 'small', role: 'status' });
@@ -1955,26 +1970,26 @@ function sparkline(pts) {
   return wrap.firstChild;
 }
 function bodySheet() {
-  const c = cfg(); const female = c.sex === 'female';
-  const d = { heightCm: c.heightCm ?? '', age: c.age ?? '', sex: c.sex || '', weight: '', waist: '', neck: '', chest: '', biceps: '', hip: '' };
+  const c = cfg(); const showHip = c.sex === 'female' || !!latestDay('hip');
+  const d = { weight: '', waist: '', neck: '', chest: '', biceps: '', hip: '' };
   const last = (k) => latestDay(k)?.data[k];
   const mk = (k, l) => h('div', { class: 'grow' }, field(l, h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: last(k) ? `last: ${fmt(last(k))}` : '', value: d[k], oninput: (e) => { d[k] = e.target.value; } }), nid()));
   const body = h('div', { class: 'stack' },
     h('p', { class: 'muted small' }, 'Fill in only what you measured today. Blank boxes keep their last value.'),
-    h('div', { class: 'row' }, mk('weight', 'Weight, kg'), mk('heightCm', 'Height, cm')),
-    h('div', { class: 'row' }, mk('age', 'Age'), h('div', { class: 'grow' }, field('Sex (for the formulas)', h('select', { onchange: (e) => { d.sex = e.target.value; } }, [['', 'Choose…'], ['male', 'Male'], ['female', 'Female']].map(([v, l]) => h('option', { value: v, selected: d.sex === v }, l))), nid()))),
+    mk('weight', 'Weight, kg'),
     h('div', { class: 'row' }, mk('waist', 'Waist, cm (navel)'), mk('neck', 'Neck, cm')),
     h('div', { class: 'row' }, mk('chest', 'Chest, cm'), mk('biceps', 'Biceps, cm (flexed)')),
-    h('div', { class: 'row' }, mk('hip', 'Hip, cm (women\'s formula)'), h('div', { class: 'grow' })),
+    showHip ? mk('hip', 'Hip, cm (women\'s formula)') : null,
     h('button', { class: 'btn primary', onclick: () => {
-      const s = list('settings')[0];
-      if (s) { s.data = { ...s.data, heightCm: num(d.heightCm) ?? s.data.heightCm, age: num(d.age) ?? s.data.age, sex: d.sex }; persist(s); }
       const patch = {};
       for (const k of ['weight', 'waist', 'neck', 'chest', 'biceps', 'hip']) { const v = num(d[k]); if (v != null && v > 0) patch[k] = v; }
       if (Object.keys(patch).length) setDay(todayS(), patch);
       closeSheet(); render();
-    } }, 'Save'));
-  openSheet('Update body details', body);
+    } }, 'Save'),
+    h('button', { class: 'btn small ghost', onclick: () => {
+      closeSheet(); (state.fold ||= {}).profile = true; state.tab = 'review'; render(); window.scrollTo(0, 0);
+    } }, 'Edit height, age or sex in Review'));
+  openSheet('Log measurements', body);
 }
 function sleepSheet(date) {
   const rec = dayRec(date); const bt = h('input', { type: 'time', value: rec?.data.bedTime || '22:30', 'aria-label': 'Bedtime' }); const wt = h('input', { type: 'time', value: rec?.data.wakeTime || '06:00', 'aria-label': 'Wake time' });
@@ -2237,10 +2252,19 @@ function photosCard() {
 /* A card whose title row opens and closes it. Moves the card's own h2 into the summary. */
 function foldCard(key, card, sub) {
   const name = card.querySelector('h2'); const title = name.textContent; name.remove();
-  const d = h('details', { class: 'card fold', open: !!state.fold?.[key] },
+  const saved = cfg().fold || {};
+  const isOpen = (state.fold && key in state.fold) ? !!state.fold[key] : !!saved[key];
+  const d = h('details', { class: 'card fold', open: isOpen },
     h('summary', {}, h('span', { class: 'grow' }, h('span', { class: 'name' }, title), sub ? h('span', { class: 'sub' }, sub) : null), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
     h('div', { class: 'stack', style: 'margin-top:10px' }, [...card.childNodes]));
-  d.addEventListener('toggle', () => { (state.fold ||= {})[key] = d.open; });
+  let lastOpen = isOpen;
+  d.addEventListener('toggle', () => {
+    if (d.open === lastOpen) return;
+    lastOpen = d.open;
+    (state.fold ||= {})[key] = d.open;
+    const f = { ...(cfg().fold || {}), [key]: d.open };
+    saveCfg({ fold: f });
+  });
   return d;
 }
 

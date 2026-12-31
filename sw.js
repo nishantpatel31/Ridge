@@ -1,4 +1,4 @@
-const CACHE = 'ridge-v45';
+const CACHE = 'ridge-v46';
 const ASSETS = [
   './',
   './index.html',

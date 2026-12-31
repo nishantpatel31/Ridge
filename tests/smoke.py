@@ -74,6 +74,12 @@ def check_index() -> str:
     for dead in ("const FULL_DEFAULT =", "const saveSleep =", "const setCfgKey =", "root.insertBefore(calCard"):
         assert dead not in html, f"removed duplicate/fragile code still present: {dead}"
     assert "I copied it" in html, "missing fallback backup confirmation button"
+
+    # Batch 2 regression guards
+    assert "foldCard('routine'" in html, "Routine card should be folded by default"
+    assert "foldCard('profile'" in html, "Body profile should be a folded section in Review"
+    assert "saveCfg({ fold: f })" in html, "fold state should persist in settings"
+    assert "Quick add" not in html, "redundant Quick add block should be removed from Gym"
     return m_v.group(1)
 
 
