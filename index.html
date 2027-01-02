@@ -374,6 +374,11 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .cal .cell { position: relative; background: transparent; border-color: transparent; min-height: 52px; }
 .cal .cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
 .cal .cell.full { background: var(--accent-soft); }
+.whybox { font-size: 13.5px; color: var(--text); background: var(--tint); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.whybox q { font-style: italic; quotes: none; }
+.cal .cell.rest .d { opacity: .6; font-weight: 600; }
+.cal .cell.rest::after { content: 'rest'; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); position: absolute; bottom: 4px; }
+.disc.rest { border-style: dashed; opacity: .75; }
 .cal .cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ring { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; transform: translate(-50%, -50%); fill: none; pointer-events: none; }
 .ring .seg { stroke: var(--muted); opacity: .3; stroke-width: 4.5; stroke-linecap: round; fill: none; }
@@ -773,8 +778,8 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 
 const SLOTS = ['Morning', 'Lunch', 'Snack', 'Dinner', 'Other'];
 const QUAL = { good: 'Good', ok: 'Okay', junk: 'Junk' };
-const APP_V = 'v54';
-const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 3, heightCm: 183, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90 };
+const APP_V = 'v55';
+const DEFAULTS = { kcal: 2700, protein: 110, steps: 7000, gymPerWeek: 4, heightCm: null, water: 3000, sleepH: 7, sleepGymH: 6, zoom: 0.92, restSec: 90, kgStep: 2.5, why: '' };
 /* Approximate values per 100 g or 100 ml, rounded from common food-composition tables. Brands change recipes, so check the pack when it matters. Format: name, kcal, protein, carbs, fat, [piece g], [ml], [d density]. */
 const CATALOG = {
   'Milk and dairy': `Amul Cow Milk, 62, 3.1, 4.7, 3.5, ml, d1.03
@@ -1448,7 +1453,7 @@ function renderToday() {
   const sleepSub = todaySleep ? `target ${sleepHrs} h` : (lastSleep ? `last ${fmt(lastSleep.data.sleepH)} h (${dayLabel(lastSleep.date).split(',')[0]})` : `target ${sleepHrs} h`);
   const sleepTile = bedAt
     ? tile('sleep', 'In bed since', tm(bedAt), 'Tap when you wake', null, h('div', { class: 'row' },
-      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; saveCfg({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } setDay(todayS(), { sleepH: hrs, bedTime: `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`, wakeTime: tm24(new Date()) }); toast(`Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
+      h('button', { class: 'btn small grow primary', onclick: () => { const hrs = Math.round(((Date.now() - bedAt.getTime()) / 36e5) * 10) / 10; saveCfg({ bedAt: null }); if (hrs < 1) { toast('Under an hour, not logged'); render(); return; } setDay(todayS(), { sleepH: hrs, bedTime: `${String(bedAt.getHours()).padStart(2, '0')}:${String(bedAt.getMinutes()).padStart(2, '0')}`, wakeTime: tm24(new Date()) }); const wy = (cfg().why || '').trim(); toast(wy ? `Slept ${fmt(hrs)} h · ${wy}` : `Slept about ${fmt(hrs)} h`); render(); } }, "I'm up"),
       h('button', { class: 'btn small icon', 'aria-label': 'Cancel bedtime', onclick: () => { saveCfg({ bedAt: null }); render(); } }, '✕')), false)
     : tile('sleep', 'Sleep', todaySleep ? `${fmt(todaySleep)} h` : '–', sleepSub, (todaySleep / sleepHrs) * 100, h('div', { class: 'row' },
       h('button', { class: 'btn small grow', onclick: () => { saveCfg({ bedAt: new Date().toISOString() }); render(); } }, 'Bed now'),
@@ -1462,7 +1467,7 @@ function renderToday() {
     sleepTile,
     tile('weight', 'Weight', lw ? `${fmt(lw.data.weight)} kg` : '–', lw ? (dAgo === 0 ? 'logged today' : `${dAgo} days ago`) : 'not logged', null, h('button', { class: 'btn small', onclick: () => numSheet('Weight today', 'Weight, kg', dr?.data.weight, 'weight', 'any') }, dAgo === 0 ? 'Edit' : 'Log weight'), dAgo === 0),
     tile('physio', 'Physio', dr?.data.physio ? 'Done' : 'Not yet', 'today', null, h('button', { class: 'btn small' + (dr?.data.physio ? '' : ' primary'), 'aria-pressed': String(!!dr?.data.physio), onclick: () => { setDay(date, { physio: !dr?.data.physio }); render(); } }, dr?.data.physio ? 'Undo' : 'Mark done'), !!dr?.data.physio),
-    tile('gym', 'Gym', gymDone(gm) ? `${gm.data.exercises.length} exercises` : 'Not yet', gymDone(gm) ? 'logged today' : (sleepAdvice(dr?.data.sleepH, c)?.head || `${c.gymPerWeek} days a week`), null, h('button', { class: 'btn small', onclick: () => { state.tab = 'gym'; render(); } }, 'Open gym'), gymDone(gm))));
+    tile('gym', 'Gym', gymDone(gm) ? `${gm.data.exercises.length} exercises` : (dr?.data.restDay ? 'Rest day' : 'Not yet'), gymDone(gm) ? 'logged today' : (dr?.data.restDay ? 'planned recovery' : (sleepAdvice(dr?.data.sleepH, c)?.head || `${c.gymPerWeek} days a week`)), null, h('button', { class: 'btn small', onclick: () => { state.tab = 'gym'; render(); } }, 'Open gym'), gymDone(gm) || !!dr?.data.restDay)));
   root.append(h('button', { class: 'fab', 'aria-label': 'Add meal', onclick: () => mealSheet(date) }, '+ Meal'));
   return root;
 }
@@ -1750,14 +1755,29 @@ function workoutImportSheet(date) {
   openSheet('Paste workout', body);
 }
 
+function startQuick10(date) {
+  const src = planNames().length ? planNames() : STARTER_EX;
+  const picks = src.slice(0, 3);
+  create('workout', date, { exercises: picks.map((n) => ({ name: n, sets: [{ reps: null, kg: null }, { reps: null, kg: null }] })), label: 'Quick 10m', startedAt: new Date().toISOString() }, ['gym']);
+  render();
+}
+function whySheet() {
+  const cur = cfg().why || '';
+  const inp = h('input', { type: 'text', maxlength: '120', placeholder: 'e.g. Feel strong and clear before work', value: cur, 'aria-label': 'Why I train' });
+  openSheet('Why I train', h('div', { class: 'stack' },
+    h('p', { class: 'muted small', style: 'margin:0' }, 'One short line shown before your workout and when you wake up. Stored only on this device.'),
+    field('Your one-line reminder', inp, nid()),
+    h('button', { class: 'btn primary', onclick: () => { saveCfg({ why: inp.value.trim() }); closeSheet(); render(); toast('Saved'); } }, 'Save'),
+    cur ? h('button', { class: 'btn ghost danger', onclick: () => { saveCfg({ why: '' }); closeSheet(); render(); } }, 'Clear') : null));
+}
 function renderGym() {
-  const date = state.date; const w = workoutOn(date);
+  const date = state.date; const w = workoutOn(date); const dr = dayRec(date);
   const root = h('div', { class: 'stack' }, dateNav());
-  { const adv = sleepAdvice(dayRec(date)?.data.sleepH, cfg()); if (adv) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep check'), h('span', { class: 'pill ' + adv.k }, adv.head)), h('p', { class: 'muted small', style: 'margin:0' }, adv.body))); }
+  { const adv = sleepAdvice(dr?.data.sleepH, cfg()); if (adv) root.append(h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Sleep check'), h('span', { class: 'pill ' + adv.k }, adv.head)), h('p', { class: 'muted small', style: 'margin:0' }, adv.body))); }
   { // consecutive pain alert + 14-day skipped muscle nudge
     const feelHist = list('workout').filter((x) => x.date <= date && x.data.feel).sort((a, b) => b.date.localeCompare(a.date));
     if (feelHist.length >= 2 && feelHist[0].data.feel === 'pain' && feelHist[1].data.feel === 'pain') {
-      root.append(h('div', { class: 'notice' }, 'Pain logged 2 sessions in a row. Consider a lighter session, swapping painful lifts, or focusing on physio.'));
+      root.append(h('div', { class: 'notice' }, 'Pain logged 2 sessions in a row. Consider a lighter session, swapping painful lifts, or focusing on recovery / mobility.'));
     }
     const ws14 = list('workout').filter((x) => x.date >= addDays(date, -13) && x.date <= date && gymDone(x));
     if (list('workout').filter((x) => gymDone(x)).length >= 3) {
@@ -1781,16 +1801,29 @@ function renderGym() {
   if (!w) {
     const wkStart = addDays(date, -((parseD(date).getDay() + 6) % 7));
     const wkDone = list('workout').filter((x) => x.date >= wkStart && x.date <= date && gymDone(x)).length;
-    const wkGoal = cfg().gymPerWeek || 3;
+    const wkGoal = cfg().gymPerWeek || 4;
+    const yr = date.slice(0, 4);
+    const yrWs = list('workout').filter((x) => x.date.startsWith(yr) && gymDone(x));
+    const yrVol = Math.round(yrWs.reduce((a, x) => a + x.data.exercises.reduce((b, e) => b + e.sets.reduce((s, q) => s + (q.reps > 0 ? q.reps * (q.kg || 0) : 0), 0), 0), 0));
     const lastW = list('workout').filter((x) => x.date < date && gymDone(x)).sort((a, b) => b.date.localeCompare(a.date))[0];
     const cnt7 = wkSets7();
     const selMu = state.mapMuscle || '';
+    const whyTxt = (cfg().why || '').trim();
+    const isRest = !!dr?.data.restDay;
     root.append(h('div', { class: 'card hero' },
       h('div', { class: 'row between', style: 'align-items:flex-start' },
         h('div', {}, h('span', { class: 'eyebrow' }, 'This week'), h('div', { class: 'huge num' }, `${wkDone}`, h('span', { class: 'muted small' }, ` / ${wkGoal} sessions`))),
-        h('span', { class: 'pill ' + (wkDone >= wkGoal ? 'good' : 'ok') }, wkDone >= wkGoal ? 'Goal met' : `${wkGoal - wkDone} to go`)),
+        h('span', { class: 'pill ' + (wkDone >= wkGoal ? 'good' : isRest ? 'ok' : 'ok') }, wkDone >= wkGoal ? 'Goal met' : (isRest ? 'Rest day' : `${wkGoal - wkDone} to go`))),
       h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (wkDone / wkGoal) * 100)}%` })),
-      lastW ? h('p', { class: 'muted small', style: 'margin:0' }, `Last session: ${dayLabel(lastW.date)}${lastW.data.label ? ' · ' + lastW.data.label : ''}`) : h('p', { class: 'muted small', style: 'margin:0' }, 'Start your first session below.')));
+      h('p', { class: 'muted small num', style: 'margin:0' }, `${yrWs.length} session${yrWs.length === 1 ? '' : 's'}${yrVol ? ` · ${kc(yrVol)} kg` : ''} in ${yr}` + (lastW ? ` · last ${dayLabel(lastW.date)}` : '')),
+      h('button', { class: 'whybox', style: 'border:0;text-align:left;width:100%;cursor:pointer', onclick: whySheet },
+        whyTxt ? h('q', { class: 'grow' }, whyTxt) : h('span', { class: 'muted grow' }, '+ Add a one-line "Why I train" for tough mornings'),
+        h('span', { class: 'muted small' }, whyTxt ? 'Edit' : 'Set'))));
+    if (isRest) {
+      root.append(h('div', { class: 'card' },
+        h('div', { class: 'row between' }, h('h2', {}, 'Planned rest day'), h('button', { class: 'btn small', onclick: () => { setDay(date, { restDay: false }); render(); } }, 'Undo')),
+        h('p', { class: 'muted small', style: 'margin:0' }, 'Recovery counts. No guilt, neutral on your calendar — back to it tomorrow.')));
+    }
     root.append(h('div', { class: 'card' },
       h('div', { class: 'row between' }, h('h2', {}, 'Muscle map'), h('span', { class: 'muted small' }, 'last 7 days · tap a muscle')),
       h('div', { class: 'mmap-wrap' },
@@ -1804,10 +1837,13 @@ function renderGym() {
           h('div', {}, h('b', {}, selMu), h('div', { class: 'muted small num' }, `${cnt7[selMu] || 0} sets in 7 days`)),
           h('button', { class: 'btn small primary', onclick: () => { const names = PART_DEFAULT[selMu] || EXLIB[selMu]?.slice(0, 3) || []; if (names.length) startWorkout(date, names, selMu); } }, `Start ${selMu}`)) : null)));
     root.append(h('div', { class: 'card' }, h('h2', {}, 'Start today\'s workout'),
-      h('p', { class: 'muted small', style: 'margin:0' }, 'Pick a style. Exercises are ready — tap reps, kg, or last time\'s numbers.'),
+      h('p', { class: 'muted small', style: 'margin:0' }, 'First 5 sec: feet on floor · water · shoes. Stop after 10 min if you still want to.'),
       h('div', { class: 'two' },
         h('button', { class: 'startbtn', onclick: () => startFullBody(date) }, h('span', { class: 'sicon' }, svgIcon('<path d="M6 8v8M3.5 10v4M18 8v8M20.5 10v4M6 12h12"/>')), h('b', {}, 'Full body'), h('span', {}, planNames().length ? `${planNames().length} exercises from your list` : '8 standard exercises')),
         h('button', { class: 'startbtn', onclick: () => bodyPartSheet(date) }, h('span', { class: 'sicon' }, svgIcon('<circle cx="12" cy="5" r="2.2"/><path d="M8 9h8l1.2 4.5M8 9l-1.2 4.5M9.5 14l-.8 7M14.5 14l.8 7"/>')), h('b', {}, 'Body part'), h('span', {}, 'Chest, back, arms...'))),
+      h('div', { class: 'row', style: 'gap:8px' },
+        h('button', { class: 'btn grow', onclick: () => startQuick10(date) }, 'Quick 10m (3×2 sets)'),
+        !isRest ? h('button', { class: 'btn', onclick: () => { setDay(date, { restDay: true }); render(); toast('Marked as rest day'); } }, 'Rest day') : null),
       ...(() => {
         const seen = new Set(); const out = [];
         for (const x of list('workout').filter((q) => gymDone(q) && q.date < date).sort((p, q) => q.date.localeCompare(p.date))) {
@@ -1968,7 +2004,7 @@ function renderGym() {
         const prevBtn = prevS
           ? h('button', { class: 'prevbtn num', title: 'Tap to copy previous set', onclick: () => { const was = s.reps > 0; s.reps = prevS.reps; s.kg = prevS.kg ?? null; changed(was); } }, fs(prevS))
           : h('span', { class: 'prevbtn' }, '—');
-        rowEl.append(h('span', { class: 'n' }, i + 1), prevBtn, stp('reps', 1, 'reps'), stp('kg', 2.5, 'kg'), act);
+        rowEl.append(h('span', { class: 'n' }, i + 1), prevBtn, stp('reps', 1, 'reps'), stp('kg', Number(cfg().kgStep) || 2.5, 'kg'), act);
         grid.append(rowEl);
         painters.push(paint); paint();
       });
@@ -2001,10 +2037,11 @@ function renderGym() {
     root.append(h('div', { class: 'row', style: 'gap:8px' },
       h('button', { class: 'btn primary grow', onclick: () => exerciseSheet(date) }, '+ Add exercise'),
       h('button', { class: 'btn grow', onclick: () => workoutImportSheet(date) }, 'Paste')));
-    const rs = restSec();
+    const rs = restSec(); const ks = Number(cfg().kgStep) || 2.5;
     root.append(foldCard('gymrest', h('div', { class: 'card' }, h('h2', {}, 'Rest timer and how it felt'),
       h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Rest timer'), h('div', { class: 'row', style: 'gap:6px' }, [0, 60, 90, 120, 180].map((n) => h('button', { class: 'chip sm' + (rs === n ? ' on' : ''), 'aria-pressed': String(rs === n), onclick: () => { saveCfg({ restSec: n }); try { localStorage.setItem('restSec', String(n)); } catch { /* ok */ } render(); } }, n === 0 ? 'Off' : n >= 120 ? `${n / 60}m` : `${n}s`)))),
-      h('span', { class: 'wl' }, 'How did your knees and feet feel?'),
+      h('div', { class: 'row between' }, h('span', { class: 'wl' }, 'Weight step'), h('div', { class: 'row', style: 'gap:6px' }, [1, 2.5, 5].map((n) => h('button', { class: 'chip sm' + (ks === n ? ' on' : ''), 'aria-pressed': String(ks === n), onclick: () => { saveCfg({ kgStep: n }); render(); } }, `${n} kg`)))),
+      h('span', { class: 'wl' }, 'How did your joints feel?'),
       h('div', { class: 'row' }, [['good', 'Fine'], ['tight', 'Tight'], ['pain', 'Pain']].map(([k, l]) => h('button', { class: 'btn grow' + (w.data.feel === k ? ' primary' : ''), 'aria-pressed': String(w.data.feel === k), onclick: () => { w.data.feel = w.data.feel === k ? undefined : k; persist(w); render(); } }, l)))), rs ? `Rest ${rs >= 120 ? rs / 60 + 'm' : rs + 's'}` : 'Rest timer off'));
   }
   const past = list('workout').filter((x) => gymDone(x)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
@@ -2233,10 +2270,11 @@ function renderReview() {
   for (let i = 0; i < lead; i++) cal.append(h('div', { class: 'cell blank' }));
   for (let d = 1; d <= dim; d++) {
     const ds = `${cy}-${pad(cm)}-${pad(d)}`; const inf = info[ds];
+    const isRestD = !!dayRec(ds)?.data.restDay && !inf?.ck.gym;
     const hit = !!inf && (view === 'all' ? inf.n === 5 : inf.ck[view]);
-    const label = `${dayLabel(ds)}${inf ? (view === 'all' ? `, ${inf.n} of 5 checks` : inf.ck[view] ? ', met' : ', not met') : ''}`;
-    cal.append(h('button', { class: 'cell num' + (ds === t0 ? ' today' : '') + (view === 'all' && hit ? ' full' : '') + (view !== 'all' && hit ? ' hit' : ''), disabled: !inf, 'aria-pressed': String(state.calSel === ds), 'aria-label': label, onclick: () => { state.calSel = ds; render(); } },
-      view === 'all' ? [inf && ring(inf.ck), h('span', { class: 'd' }, d)] : h('span', { class: 'disc' }, d)));
+    const label = `${dayLabel(ds)}${isRestD ? ', rest day' : ''}${inf ? (view === 'all' ? `, ${inf.n} of 5 checks` : inf.ck[view] ? ', met' : ', not met') : ''}`;
+    cal.append(h('button', { class: 'cell num' + (ds === t0 ? ' today' : '') + (isRestD ? ' rest' : '') + (view === 'all' && hit ? ' full' : '') + (view !== 'all' && hit ? ' hit' : ''), disabled: !inf, 'aria-pressed': String(state.calSel === ds), 'aria-label': label, onclick: () => { state.calSel = ds; render(); } },
+      view === 'all' ? [inf && ring(inf.ck), h('span', { class: 'd' }, d)] : h('span', { class: 'disc' + (isRestD ? ' rest' : '') }, d)));
   }
   const shift = (n) => { const d = new Date(cy, cm - 1 + n, 1); state.calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; state.calSel = null; render(); };
   let sx = 0, sy = 0;
@@ -2271,7 +2309,7 @@ function renderReview() {
     const ds = state.calSel; const { ck } = info[ds]; const ms = mealsOn(ds); const mt = sumMeals(ms); const dr = dayRec(ds)?.data || {}; const w = workoutOn(ds);
     const done = w ? w.data.exercises.map((e) => ({ n: e.name, s: e.sets.filter((x) => x.reps > 0) })).filter((e) => e.s.length) : [];
     calCard.append(h('div', { class: 'stack', style: 'border-top:1px solid var(--line);padding-top:12px' },
-      h('h3', {}, dayLabel(ds)),
+      h('h3', {}, dayLabel(ds), dr.restDay && !ck.gym ? h('span', { class: 'pill ok', style: 'margin-left:8px;vertical-align:middle' }, 'Rest day') : null),
       h('div', { class: 'checks' }, KEYS.map((k) => h('div', { class: 'check' }, h('span', { class: 'tick' + (ck[k] ? ' on' : ''), 'aria-hidden': 'true' }, ck[k] ? '✓' : ''), h('span', { class: ck[k] ? '' : 'muted' }, CHECK_LABELS[k] + (ck[k] ? '' : ' · not met'))))),
       h('p', { class: 'muted small num' }, `${kc(mt.kcal)} kcal · protein ${fmt(mt.p)} g · steps ${dr.steps ? kc(dr.steps) : '–'}${dr.weight ? ' · ' + fmt(dr.weight) + ' kg' : ''}`),
       ms.length

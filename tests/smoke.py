@@ -110,6 +110,12 @@ def check_index() -> str:
     # v54 Review + photo relock guards
     assert "PHOTO_OPEN = false; removeSheet();" in html, "open photo sheet should close on relock"
     assert "locked ? null : h('button', { class: 'btn small primary', onclick: () => file.click() }" in html, "+ Add should hide while photos are locked"
+
+    # v55 Morning friction, rest day, Why I train, kgStep, public-repo cleanup
+    for token in ("function startQuick10(", "function whySheet(", "restDay", "kgStep", "heightCm: null", "How did your joints feel?"):
+        assert token in html, f"missing v55 token: {token}"
+    for leaked in ("heightCm: 183", "knees and feet"):
+        assert leaked not in html, f"personal default still present: {leaked}"
     return m_v.group(1)
 
 
